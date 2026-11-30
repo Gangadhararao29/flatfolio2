@@ -1,0 +1,251 @@
+<div class="container py-3">
+  <header class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <a class="text-decoration-none fw-bold text-xl fg-primary" routerLink="/">Flatfolio</a>
+    <a class="btn btn-outline theme-secondary btn-sm" routerLink="/admin">Back to portfolio</a>
+  </header>
+
+  @if (error()) {
+    <app-toast [message]="error()" kind="error" (dismissed)="clearError()"></app-toast>
+  } @else if (notice()) {
+    <app-toast [message]="notice()" kind="success" (dismissed)="clearNotice()"></app-toast>
+  }
+
+  @if (isCreateMode) {
+    <section class="mb-3">
+      <p class="text-uppercase small fw-semibold fg-secondary mb-1">New apartment</p>
+      <h1 class="text-2xl fw-semibold mb-0">Add an apartment</h1>
+    </section>
+
+    <section class="card surface-card rounded-4 shadow-sm">
+      <div class="card-body p-3 md:p-4">
+        <form class="row g-2 md:g-3" (ngSubmit)="createApartment()">
+          <div class="col-12 md:col-6">
+            <label class="form-label" for="apartment-name">Apartment name</label>
+            <input id="apartment-name" class="form-control" name="name" [(ngModel)]="name" required>
+          </div>
+          <div class="col-12 md:col-6">
+            <label class="form-label" for="apartment-location">Location</label>
+            <input id="apartment-location" class="form-control" name="location" [(ngModel)]="location" required>
+          </div>
+          <div class="col-12 md:col-6">
+            <label class="form-label" for="apartment-start-month">Start month</label>
+            <input id="apartment-start-month" class="form-control" type="month" name="startMonth"
+              [(ngModel)]="startMonth" [max]="maxStartMonth" required>
+            <div class="form-text">The apartment page will show months from this month through the current month.</div>
+          </div>
+          <div class="col-12">
+            <label class="form-label" for="apartment-place-id">Google Maps Place ID (optional)</label>
+            <input id="apartment-place-id" class="form-control" name="placeId" [(ngModel)]="googlePlaceId">
+            <div class="form-text">Paste a Place ID to use it as the apartment page ID, or leave blank to generate one automatically.</div>
+          </div>
+          <div class="col-12">
+            <section class="border border-subtle rounded-4 p-2 md:p-3">
+              <h2 class="text-base fw-semibold mb-2">Generate flat numbers</h2>
+              <div class="row g-2 align-items-end">
+                <div class="col-6 md:col-3">
+                  <label class="form-label small mb-1" for="create-floor-count">Upper floors</label>
+                  <input id="create-floor-count" class="form-control" type="number" min="0" step="1"
+                    name="createFloorCount" [(ngModel)]="floorCount">
+                </div>
+                <div class="col-6 md:col-3">
+                  <label class="form-label small mb-1" for="create-houses-per-floor">Houses per floor</label>
+                  <input id="create-houses-per-floor" class="form-control" type="number" min="1" step="1"
+                    name="createHousesPerFloor" [(ngModel)]="housesPerFloor">
+                </div>
+                <div class="col-12 md:col-3">
+                  <div class="form-check mb-2">
+                    <input id="create-include-ground" class="form-check-input" type="checkbox"
+                      name="createIncludeGround" [(ngModel)]="includeGroundFloor">
+                    <label class="form-check-label" for="create-include-ground">Include ground floor</label>
+                  </div>
+                </div>
+                <div class="col-12 md:col-3">
+                  <button class="btn btn-outline theme-secondary w-100" type="button" (click)="generateHouses()">
+                    Generate numbers
+                  </button>
+                </div>
+              </div>
+              <p class="form-text mb-2">Example: G01, G02, 101, 102, 201, 202. Generated numbers can be edited below.</p>
+              <div class="d-grid gap-2">
+                @for (house of houses; track house.id; let index = $index) {
+                  <div class="d-flex gap-2">
+                    <label class="visually-hidden" [for]="'create-house-' + house.id">Flat {{ index + 1 }} number</label>
+                    <input class="form-control" [id]="'create-house-' + house.id" [name]="'createHouse-' + house.id"
+                      [(ngModel)]="house.number" placeholder="Flat number" required>
+                    <button class="btn btn-outline theme-danger flex-shrink-0" type="button"
+                      (click)="removeHouse(house.id)" [attr.aria-label]="'Remove flat ' + house.number">
+                      Remove
+                    </button>
+                  </div>
+                }
+              </div>
+              <button class="btn btn-outline theme-secondary btn-sm mt-2" type="button" (click)="addHouse()">Add a flat</button>
+            </section>
+          </div>
+          <div class="col-12">
+            <button class="btn btn-solid theme-primary" type="submit" [disabled]="saving()">
+              {{ saving() ? 'Creating…' : 'Create apartment' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+  } @else if (loading()) {
+    <p class="fg-secondary">Loading apartment…</p>
+  } @else if (apartment(); as currentApartment) {
+    <section class="card surface-card rounded-4 shadow-sm mb-3">
+      <div class="card-body p-3 md:p-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+          <div>
+            <p class="text-uppercase small fw-semibold fg-secondary mb-1">Edit apartment</p>
+            <h1 class="text-2xl fw-semibold mb-1">{{ currentApartment.name }}</h1>
+            <p class="small fg-secondary mb-0">{{ currentApartment.location }} · {{ houses.length }} flats</p>
+          </div>
+          <div class="d-flex flex-wrap gap-2">
+            <button class="btn btn-outline theme-danger btn-sm" type="button" (click)="rotateToken()" [disabled]="saving()">
+              Rotate access code
+            </button>
+            <a class="btn btn-outline theme-secondary btn-sm" [routerLink]="['/', currentApartment.id]">Open apartment page</a>
+          </div>
+        </div>
+
+        <form class="row g-2 md:g-3" (ngSubmit)="saveApartment()">
+          <div class="col-12 md:col-6">
+            <label class="form-label" for="edit-apartment-name">Apartment name</label>
+            <input id="edit-apartment-name" class="form-control" name="editName" [(ngModel)]="name" required>
+          </div>
+          <div class="col-12 md:col-6">
+            <label class="form-label" for="edit-apartment-location">Location</label>
+            <input id="edit-apartment-location" class="form-control" name="editLocation" [(ngModel)]="location" required>
+          </div>
+          <div class="col-12 md:col-6">
+            <label class="form-label" for="edit-apartment-start-month">Start month</label>
+            <input id="edit-apartment-start-month" class="form-control" type="month" name="editStartMonth"
+              [(ngModel)]="startMonth" [max]="maxStartMonth" required>
+            <div class="form-text">The apartment page will show months from this month through the current month.</div>
+          </div>
+          <div class="col-12">
+            <section class="border border-subtle rounded-4 p-2 md:p-3">
+              <h2 class="text-base fw-semibold mb-2">Generate flat numbers</h2>
+              <div class="row g-2 align-items-end">
+                <div class="col-6 md:col-3">
+                  <label class="form-label small mb-1" for="edit-floor-count">Upper floors</label>
+                  <input id="edit-floor-count" class="form-control" type="number" min="0" step="1"
+                    name="editFloorCount" [(ngModel)]="floorCount">
+                </div>
+                <div class="col-6 md:col-3">
+                  <label class="form-label small mb-1" for="edit-houses-per-floor">Houses per floor</label>
+                  <input id="edit-houses-per-floor" class="form-control" type="number" min="1" step="1"
+                    name="editHousesPerFloor" [(ngModel)]="housesPerFloor">
+                </div>
+                <div class="col-12 md:col-3">
+                  <div class="form-check mb-2">
+                    <input id="edit-include-ground" class="form-check-input" type="checkbox"
+                      name="editIncludeGround" [(ngModel)]="includeGroundFloor">
+                    <label class="form-check-label" for="edit-include-ground">Include ground floor</label>
+                  </div>
+                </div>
+                <div class="col-12 md:col-3">
+                  <button class="btn btn-outline theme-secondary w-100" type="button" (click)="generateHouses()">
+                    Generate numbers
+                  </button>
+                </div>
+              </div>
+              <p class="form-text mb-2">Generating replaces the current flat list. Example: G01, G02, 101, 102, 201, 202. Edit numbers below.</p>
+              <div class="d-grid gap-2">
+                @for (house of houses; track house.id; let index = $index) {
+                  <div class="d-flex gap-2">
+                    <label class="visually-hidden" [for]="'edit-house-' + house.id">Flat {{ index + 1 }} number</label>
+                    <input class="form-control" [id]="'edit-house-' + house.id" [name]="'editHouse-' + house.id"
+                      [(ngModel)]="house.number" placeholder="Flat number" required>
+                    <button class="btn btn-outline theme-danger flex-shrink-0" type="button"
+                      (click)="removeHouse(house.id)" [attr.aria-label]="'Remove flat ' + house.number">
+                      Remove
+                    </button>
+                  </div>
+                }
+              </div>
+              <button class="btn btn-outline theme-secondary btn-sm mt-2" type="button" (click)="addHouse()">Add a flat</button>
+            </section>
+          </div>
+          <div class="col-12 d-flex justify-content-end">
+            <button class="btn btn-solid theme-primary" type="submit" [disabled]="saving()">
+              {{ saving() ? 'Saving…' : 'Save apartment details' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <section class="card surface-card rounded-4 shadow-sm">
+      <div class="card-body p-3 md:p-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+          <h2 class="text-lg fw-semibold mb-0">Billing setup</h2>
+        </div>
+        <p class="small fg-secondary mb-3">
+          Add expense labels and group related items, for example Water → Manjeera and Tankers.
+          Usage-based labels in a group share its meter readings.
+        </p>
+
+        <div class="row g-2 md:g-3">
+          @for (category of categories(); track category.id) {
+            <div class="col-12 lg:col-6">
+              <div class="h-100 border border-subtle rounded-4 p-2 md:p-3">
+                <div class="d-flex align-items-end gap-2 mb-2">
+                  <div class="flex-grow-1">
+                    <label class="form-label small mb-1" [for]="currentApartment.id + '-' + category.id + '-label'">Expense label</label>
+                    <input class="form-control" [id]="currentApartment.id + '-' + category.id + '-label'"
+                      [ngModel]="category.label"
+                      (ngModelChange)="updateCategoryLabel(category.id, $event)"
+                      [ngModelOptions]="{standalone: true}">
+                  </div>
+                  <button class="btn btn-outline theme-danger flex-shrink-0" type="button"
+                    (click)="removeCategory(category.id)" [attr.aria-label]="'Remove ' + category.label">
+                    Remove
+                  </button>
+                </div>
+                <label class="form-label small mb-1" [for]="currentApartment.id + '-' + category.id + '-group'">Group label (optional)</label>
+                <input class="form-control mb-2" [id]="currentApartment.id + '-' + category.id + '-group'"
+                  [ngModel]="category.groupLabel"
+                  (ngModelChange)="updateCategoryGroup(category.id, $event)"
+                  [ngModelOptions]="{standalone: true}" placeholder="For example, Water">
+                <label class="form-label small mb-1" [for]="currentApartment.id + '-' + category.id + '-allocation'">Allocation method</label>
+                <select class="form-control form-control-caret" [id]="currentApartment.id + '-' + category.id + '-allocation'"
+                  [ngModel]="category.allocation"
+                  (ngModelChange)="updateAllocation(category.id, $event)"
+                  [ngModelOptions]="{standalone: true}">
+                  <option value="equal">Split equally</option>
+                  <option value="manual">Enter each flat’s amount</option>
+                  <option value="fixed">Fixed amount per flat</option>
+                  <option value="usage">Split by usage</option>
+                </select>
+                @if (category.allocation === 'fixed') {
+                  <label class="form-label small mt-2 mb-1" [for]="currentApartment.id + '-' + category.id + '-fixed'">Amount per flat (₹)</label>
+                  <input class="form-control" type="number" min="0" step="0.01"
+                    [id]="currentApartment.id + '-' + category.id + '-fixed'"
+                    [ngModel]="moneyInput(category.fixedAmountCents)"
+                    (ngModelChange)="updateFixedAmount(category.id, $event)"
+                    [ngModelOptions]="{standalone: true}">
+                }
+                @if (category.allocation === 'usage') {
+                  <label class="form-label small mt-2 mb-1" [for]="currentApartment.id + '-' + category.id + '-unit'">Usage unit label</label>
+                  <input class="form-control" [id]="currentApartment.id + '-' + category.id + '-unit'"
+                    [ngModel]="category.usageUnit"
+                    (ngModelChange)="updateUsageUnit(category.id, $event)"
+                    [ngModelOptions]="{standalone: true}">
+                }
+              </div>
+            </div>
+          }
+        </div>
+
+        <div class="d-flex flex-wrap justify-content-between gap-2 mt-3">
+          <button class="btn btn-outline theme-secondary" type="button" (click)="addCategory()">Add expense label</button>
+          <button class="btn btn-solid theme-primary" type="button" (click)="saveCategories()" [disabled]="saving()">
+            {{ saving() ? 'Saving…' : 'Save billing setup' }}
+          </button>
+        </div>
+      </div>
+    </section>
+  }
+</div>

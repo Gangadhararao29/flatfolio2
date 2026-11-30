@@ -1,0 +1,110 @@
+<div class="container py-3">
+  <header class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <a class="text-decoration-none fw-bold text-xl fg-primary" routerLink="/">Flatfolio</a>
+    @if (user(); as currentUser) {
+      <div class="d-flex align-items-center gap-3">
+        <span class="small fg-secondary">{{ currentUser.email }}</span>
+        <button class="btn btn-outline theme-secondary btn-sm" type="button" (click)="signOut()">Sign out</button>
+      </div>
+    }
+  </header>
+
+  @if (error()) {
+    <app-toast [message]="error()" kind="error" (dismissed)="clearError()"></app-toast>
+  } @else if (notice()) {
+    <app-toast [message]="notice()" kind="success" (dismissed)="clearNotice()"></app-toast>
+  }
+
+  @if (!user()) {
+    <div class="row">
+      <div class="col-12 md:col-8 lg:col-6 mx-auto">
+        <section class="card surface-card rounded-4 shadow-sm">
+          <div class="card-body p-3 md:p-4 text-center">
+            <p class="text-uppercase small fw-semibold fg-secondary mb-1">App administrator login</p>
+            <h1 class="text-2xl fw-semibold mb-2">Manage your apartments</h1>
+            <p class="fg-secondary mb-3">This login is only for the Flatfolio app administrator. Apartment administrators and residents should use their apartment’s link.</p>
+            <div class="d-flex justify-content-center">
+              <button class="btn btn-solid theme-primary" type="button" (click)="signIn()">Continue with Google</button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  } @else {
+    <section class="mb-3">
+      <p class="text-uppercase small fw-semibold fg-secondary mb-1">Administration</p>
+      <h1 class="text-2xl fw-semibold mb-0">Your apartments</h1>
+    </section>
+
+    <div class="d-flex flex-column md:flex-row gap-2 mb-3">
+      <div class="flex-grow-1">
+        <label class="visually-hidden" for="apartment-search">Search apartments</label>
+        <input id="apartment-search" class="form-control" type="search" placeholder="Search apartments"
+          [(ngModel)]="searchTerm">
+      </div>
+      <a class="btn btn-solid theme-primary text-nowrap" routerLink="/admin/apartments/new">Add new</a>
+    </div>
+
+    @if (loading()) {
+      <p class="fg-secondary">Loading apartments…</p>
+    } @else if (filteredApartments().length === 0) {
+      <section class="card surface-card rounded-4">
+        <div class="card-body p-3">
+          <p class="fg-secondary mb-0">
+            {{ searchTerm.trim() ? 'No apartments match your search.' : 'No apartments yet. Add one to get started.' }}
+          </p>
+        </div>
+      </section>
+    } @else {
+      <div class="d-grid gap-2 md:gap-3">
+        @for (apartment of filteredApartments(); track apartment.id) {
+          <article class="card surface-card rounded-4 shadow-sm">
+            <div class="card-body p-3 md:p-4">
+              <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+                <div class="flex-grow-1">
+                  <h2 class="text-lg fw-semibold mb-1">{{ apartment.name }}</h2>
+                  <p class="small fg-secondary mb-0">{{ apartment.location }} · {{ apartment.houses.length }} flats</p>
+                </div>
+                <div class="d-flex gap-2 flex-shrink-0">
+                  <a class="btn btn-outline theme-secondary btn-sm"
+                    [routerLink]="['/admin/apartments', apartment.id]">Edit</a>
+                  <a class="btn btn-outline theme-secondary btn-sm" [routerLink]="['/', apartment.id]">Visit</a>
+                </div>
+              </div>
+
+              <div class="border-top border-subtle pt-2">
+                <p class="small fw-semibold mb-1">Access code</p>
+                @if (editorTokens().get(apartment.id); as code) {
+                  <div class="d-flex align-items-center gap-2">
+                    <code class="access-code-value flex-grow-1 font-monospace fg-body">
+                      {{ tokenVisible(apartment.id) ? code : maskedCode(code) }}
+                    </code>
+                    <div class="d-flex gap-2 flex-shrink-0">
+                      <button class="icon-button"
+                        type="button" (click)="toggleCodeVisibility(apartment.id)"
+                        [attr.aria-label]="tokenVisible(apartment.id) ? 'Hide access code' : 'View access code'"
+                        [attr.title]="tokenVisible(apartment.id) ? 'Hide access code' : 'View access code'"
+                        [attr.aria-pressed]="tokenVisible(apartment.id)">
+                        @if (tokenVisible(apartment.id)) {
+                          <i class="bi bi-eye-slash" aria-hidden="true"></i>
+                        } @else {
+                          <i class="bi bi-eye" aria-hidden="true"></i>
+                        }
+                      </button>
+                      <button class="icon-button"
+                        type="button" (click)="copyCode(apartment.id)" aria-label="Copy access code" title="Copy access code">
+                        <i class="bi bi-clipboard" aria-hidden="true"></i>
+                      </button>
+                    </div>
+                  </div>
+                } @else {
+                  <p class="small fg-secondary mb-0">No active code found. Edit this apartment to issue a new one.</p>
+                }
+              </div>
+            </div>
+          </article>
+        }
+      </div>
+    }
+  }
+</div>

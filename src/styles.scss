@@ -1,1 +1,90 @@
-/* You can add global styles to this file, and also import other style files */
+:root {
+  color-scheme: light;
+  --bs-bg-body: #f6f5f1;
+  --bs-bg-1: #fff;
+  --bs-bg-2: #f6f5f1;
+  --bs-bg-3: #e3e1d9;
+  --bs-fg-body: #1d1d1b;
+  --bs-border-color: #e3e1d9;
+  --bs-primary-base: #1f6f5c;
+  --bs-primary-bg: #1f6f5c;
+  --bs-primary-fg: #1f6f5c;
+  --bs-primary-fg-emphasis: #165646;
+  --bs-primary-bg-subtle: #e1f0ea;
+  --bs-primary-bg-muted: #d2e8de;
+  --bs-primary-border: #b4d7c8;
+  --bs-primary-contrast: #fff;
+}
+
+body {
+  min-height: 100vh;
+  background-color: var(--bs-bg-body);
+}
+
+.surface-card {
+  background-color: var(--bs-bg-1);
+  border-color: var(--bs-border-color);
+}
+
+.access-code-value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.35rem;
+  border: 0;
+  border-radius: 0.25rem;
+  background: transparent;
+  color: inherit;
+  font-size: 1.15rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.icon-button:hover,
+.icon-button[aria-expanded="true"] {
+  color: var(--bs-primary-base);
+}
+
+.icon-button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.month-scroll {
+  scrollbar-color: var(--bs-border-color) transparent;
+  scrollbar-width: thin;
+}
+
+.month-scroll::-webkit-scrollbar {
+  height: 0.5rem;
+}
+
+.month-scroll::-webkit-scrollbar-thumb {
+  background-color: var(--bs-border-color);
+  border-radius: 999px;
+}
+
+.app-toast-container {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  z-index: 1080;
+  width: min(28rem, calc(100vw - 2rem));
+  pointer-events: none;
+}
+
+.app-toast-container .toast {
+  pointer-events: auto;
+}
+
+.app-toast-container .toast.theme-success,
+.app-toast-container .toast.theme-danger {
+  color: var(--bs-theme-fg);
+  background-color: var(--bs-theme-bg-subtle);
+  border-color: var(--bs-theme-border);
+}

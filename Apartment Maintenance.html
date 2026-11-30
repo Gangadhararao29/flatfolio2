@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Apartment Maintenance</title>
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--tx:#1d1d1b;--mut:#6b6a64;--ac:#1f6f5c;--acb:#e1f0ea;--bd:#e3e1d9;--bad:#b3402a;--ok:#1f7a45;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171815;--card:#222320;--tx:#efeee8;--mut:#a09f96;--ac:#5fc4a8;--acb:#1f3a33;--bd:#34352f;--bad:#ef8a73;--ok:#6fcf92;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#171815;--card:#222320;--tx:#efeee8;--mut:#a09f96;--ac:#5fc4a8;--acb:#1f3a33;--bd:#34352f;--bad:#ef8a73;--ok:#6fcf92;color-scheme:dark}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:760px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;margin-bottom:14px}
+h1{font-size:22px;margin:0}h2{font-size:15px;margin:0 0 10px;color:var(--mut);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.sub{color:var(--mut);font-size:14px}
+.row{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--bd)}.row:last-child{border:0}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px}
+.chip{flex:0 0 auto;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:999px;padding:8px 14px;cursor:pointer;font:inherit}
+.chip.on{background:var(--ac);border-color:var(--ac);color:var(--bg);font-weight:600}
+.tot{font-size:26px;font-weight:700}
+.tag{font-size:12px;border-radius:6px;padding:2px 8px;background:var(--acb);color:var(--ac)}
+.paid{color:var(--ok)}.due{color:var(--bad)}
+.wrap{overflow-x:auto}table{width:100%;border-collapse:collapse}td,th{padding:7px 6px;border-bottom:1px solid var(--bd);text-align:left}th{color:var(--mut);font-weight:600;font-size:13px}
+input{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:7px 9px;width:100%;min-width:0}
+button.b{font:inherit;border:0;border-radius:8px;padding:8px 14px;background:var(--ac);color:var(--bg);cursor:pointer;font-weight:600}
+button.g{font:inherit;border:1px solid var(--bd);border-radius:8px;padding:7px 12px;background:transparent;color:var(--tx);cursor:pointer}
+.x{border:0;background:none;color:var(--bad);cursor:pointer;font-size:18px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.bar>input{flex:1 1 120px}
+.admin{border-color:var(--ac)}select{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:7px}
+</style></head>
+<body><main id="app"></main>
+<script type="application/json" id="data">{"apt":{"name":"Sunrise Residency","address":"Plot 12, Road No. 4, Hyderabad","term":"Admin term 2026–27"},"houses":[{"no":"101","owner":"Ravi Kumar","email":"ravi@example.com","open":1170},{"no":"102","owner":"Anita Rao","email":"anita@example.com","open":1125},{"no":"201","owner":"S. Mehta","email":"mehta@example.com","open":880},{"no":"202","owner":"Priya N.","email":"priya@example.com","open":965}],"recurring":[{"name":"Watchman salary","amount":6000},{"name":"Common electricity","amount":2400},{"name":"Garbage collection","amount":800}],"months":{"2026-10":{"items":[{"name":"Watchman salary","amount":6000,"rec":1},{"name":"Common electricity","amount":2400,"rec":1},{"name":"Garbage collection","amount":800,"rec":1}],"water":{"total":3200,"readings":{"101":1200,"102":1150,"201":900,"202":1000}},"paid":{"101":1,"102":1,"201":1,"202":1}},"2026-11":{"items":[{"name":"Watchman salary","amount":6000,"rec":1},{"name":"Common electricity","amount":2400,"rec":1},{"name":"Garbage collection","amount":800,"rec":1},{"name":"Lift repair (additional)","amount":2000}],"water":{"total":3600,"readings":{"101":1235,"102":1180,"201":925,"202":1040}},"paid":{"101":1,"201":1}}}}</script>
+<script>
+const S=JSON.parse(document.getElementById('data').textContent);
+const app=document.getElementById('app');
+let sel=Object.keys(S.months).sort().pop()||null,isAdmin=false,tab='month',art=null,msg='';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const inr=n=>'₹'+Number(n||0).toLocaleString('en-IN');
+const mlabel=k=>{const[y,m]=k.split('-');return new Date(y,m-1,1).toLocaleString('en',{month:'short',year:'numeric'})};
+const itot=m=>m.items.reduce((a,i)=>a+Number(i.amount||0),0);
+const total=m=>itot(m)+Number(m.water&&m.water.total||0);
+const prevK=k=>Object.keys(S.months).sort().filter(x=>x<k).pop();
+const prevR=(k,h)=>{const p=prevK(k),r=p&&S.months[p].water&&S.months[p].water.readings[h.no];return(r!==undefined&&r!=='')?+r:(+h.open||0)};
+const units=(k,h)=>{const w=S.months[k].water,r=w&&w.readings[h.no];return(r===undefined||r==='')?0:Math.max(0,+r-prevR(k,h))};
+const wsh=(k,h)=>{const m=S.months[k],U=S.houses.reduce((a,x)=>a+units(k,x),0),w=+(m.water&&m.water.total)||0;return U?w*units(k,h)/U:w/(S.houses.length||1)};
+const due=(k,h)=>Math.ceil(itot(S.months[k])/(S.houses.length||1)+wsh(k,h));
+const sch=r=>r.freq==='yearly'?'yearly · '+new Date(2000,(+r.month||1)-1,1).toLocaleString('en',{month:'short'}):r.freq==='once'?'once · '+(r.on?mlabel(r.on):'?'):'monthly';
+
+function render(){
+ const keys=Object.keys(S.months).sort().reverse();
+ let h=`<div class="card"><h1>${esc(S.apt.name)}</h1><div class="sub">${esc(S.apt.address)} · ${S.houses.length} houses${S.apt.term?' · '+esc(S.apt.term):''}</div>
+ <div style="margin-top:12px"><h2>Standing charges</h2>${S.recurring.map(r=>`<div class="row"><span>${esc(r.name)} <span class="tag">${sch(r)}</span></span><span class="num">${inr(r.amount)}</span></div>`).join('')||'<div class="sub">None configured</div>'}</div></div>`;
+ if(isAdmin){h+=`<div class="card admin"><h2>Admin</h2><div class="scroll"><button class="chip ${tab==='month'?'on':''}" data-tab="month">Monthly bills</button><button class="chip ${tab==='setup'?'on':''}" data-tab="setup">One-time setup</button></div>${msg?`<div class="sub" style="margin-top:8px">${esc(msg)}</div>`:''}</div>`;}
+ if(isAdmin&&tab==='setup')h+=setup();
+ else h+=months(keys);
+ app.innerHTML=h;
+}
+function months(keys){
+ let h=`<div class="card"><h2>Months</h2><div class="scroll">${keys.map(k=>`<button class="chip ${k===sel?'on':''}" data-m="${k}">${mlabel(k)}</button>`).join('')||'<span class="sub">No months yet</span>'}</div>`;
+ if(isAdmin)h+=`<div class="bar"><input type="month" id="newm"><button class="g" id="addm">Start month</button></div>`;
+ h+='</div>';
+ const m=S.months[sel];if(!m)return h+(isAdmin?'':'<div class="card sub">No bills published yet.</div>');
+ const n=S.houses.length||1,per=Math.ceil(total(m)/n),pc=S.houses.filter(x=>m.paid[x.no]).length;
+ h+=`<div class="card"><h2>${mlabel(sel)} details</h2><div class="tot num">${inr(total(m))}</div><div class="sub">avg ${inr(per)} per house · ${pc}/${S.houses.length} paid</div><div style="margin-top:10px">`;
+ h+=m.items.map((i,x)=>`<div class="row"><span>${esc(i.name)} ${i.rec?'<span class="tag">scheduled</span>':''}</span><span class="num">${isAdmin?`<input data-amt="${x}" type="number" value="${i.amount}" style="width:96px"> <button class="x" data-del="${x}">×</button>`:inr(i.amount)}</span></div>`).join('')+'</div>';
+ if(isAdmin)h+=`<div class="bar"><input id="in" placeholder="One-off bill (e.g. Lift repair)"><input id="ia" type="number" placeholder="Amount"><button class="g" id="addi">Add item</button></div>`;
+ h+='</div>';
+ const w=m.water=m.water||{total:0,readings:{}};
+ h+=`<div class="card"><h2>Water bill · by meter reading</h2>`;
+ h+=isAdmin?`<div class="bar" style="margin:0 0 8px"><span class="sub" style="align-self:center">Total water bill this month</span><input data-wt type="number" value="${w.total||''}" placeholder="₹ total" style="max-width:140px"></div>`:`<div class="sub">Total water bill: <b>${inr(w.total)}</b></div>`;
+ h+=`<div class="wrap"><table><tr><th>House</th><th>Previous</th><th>Current</th><th>Units</th><th>Share</th></tr>${S.houses.map(x=>`<tr><td>${esc(x.no)}</td><td class="num">${prevR(sel,x)}</td><td>${isAdmin?`<input data-wr="${esc(x.no)}" type="number" value="${w.readings[x.no]??''}" style="width:92px">`:(w.readings[x.no]??'–')}</td><td class="num">${units(sel,x)}</td><td class="num">${inr(Math.round(wsh(sel,x)))}</td></tr>`).join('')}</table></div><div class="sub" style="margin-top:6px">Each house pays its share of the total in proportion to the units it used.</div></div>`;
+ h+=`<div class="card"><h2>Payment status</h2><div class="wrap"><table><tr><th>House</th><th>Owner</th><th>Due</th><th>Status</th></tr>${S.houses.map(x=>{const p=m.paid[x.no];return `<tr><td>${esc(x.no)}</td><td>${esc(x.owner)}</td><td class="num">${inr(due(sel,x))}</td><td>${isAdmin?`<button class="g" data-pay="${esc(x.no)}">${p?'Paid ✓':'Mark paid'}</button>`:`<span class="${p?'paid':'due'}">${p?'Paid':'Pending'}</span>`}</td></tr>`}).join('')}</table></div>`;
+ if(isAdmin)h+=`<div class="bar"><button class="b" id="save">Save &amp; publish</button></div>`;
+ return h+'</div>';
+}
+function setup(){
+ return `<div class="card admin"><h2>Apartment</h2><div class="bar" style="margin:0"><input id="an" value="${esc(S.apt.name)}" placeholder="Name"><input id="aa" value="${esc(S.apt.address)}" placeholder="Address"><input id="at" value="${esc(S.apt.term)}" placeholder="Admin term"></div></div>
+ <div class="card admin"><h2>Houses &amp; owners</h2><div class="wrap"><table><tr><th>No.</th><th>Owner</th><th>Email</th><th>Opening meter</th><th></th></tr>${S.houses.map((x,i)=>`<tr><td><input data-h="${i}.no" value="${esc(x.no)}"></td><td><input data-h="${i}.owner" value="${esc(x.owner)}"></td><td><input data-h="${i}.email" value="${esc(x.email)}"></td><td><input data-h="${i}.open" type="number" value="${x.open??''}" style="width:100px"></td><td><button class="x" data-dh="${i}">×</button></td></tr>`).join('')}</table></div><div class="bar"><button class="g" id="addh">Add house</button></div></div>
+ <div class="card admin"><h2>Bills &amp; schedules</h2>${S.recurring.map((r,i)=>{const f=r.freq||'monthly';return `<div class="bar" style="margin:0 0 6px"><input data-r="${i}.name" value="${esc(r.name)}" placeholder="Bill name"><input data-r="${i}.amount" type="number" value="${r.amount}" style="max-width:100px"><select data-r="${i}.freq"><option value="monthly"${f==='monthly'?' selected':''}>Every month</option><option value="yearly"${f==='yearly'?' selected':''}>Yearly</option><option value="once"${f==='once'?' selected':''}>Specific month</option></select>${f==='yearly'?`<select data-r="${i}.month">${[...Array(12)].map((_,j)=>`<option value="${j+1}"${+r.month===j+1?' selected':''}>${new Date(2000,j,1).toLocaleString('en',{month:'short'})}</option>`).join('')}</select>`:''}${f==='once'?`<input type="month" data-r="${i}.on" value="${esc(r.on||'')}" style="max-width:150px">`:''}<button class="x" data-dr="${i}">×</button></div>`}).join('')}<div class="bar"><button class="g" id="addr">Add charge</button></div>
+ <div class="sub" style="margin-top:8px">Water is handled separately by meter readings. Scheduled bills are added automatically when you start a matching month; use &quot;Add item&quot; inside a month for one-off bills.</div><div class="bar"><button class="b" id="save">Save &amp; publish</button></div></div>`;
+}
+app.addEventListener('click',e=>{
+ const t=e.target.closest('button');if(!t)return;const d=t.dataset;
+ if(d.m){sel=d.m}else if(d.tab){tab=d.tab}
+ else if(d.del!==undefined){S.months[sel].items.splice(+d.del,1)}
+ else if(d.pay){const p=S.months[sel].paid;p[d.pay]?delete p[d.pay]:p[d.pay]=1}
+ else if(d.dh!==undefined){S.houses.splice(+d.dh,1)}
+ else if(d.dr!==undefined){S.recurring.splice(+d.dr,1)}
+ else if(t.id==='addh'){S.houses.push({no:'',owner:'',email:''})}
+ else if(t.id==='addr'){S.recurring.push({name:'',amount:0,freq:'monthly'})}
+ else if(t.id==='addi'){const n=document.getElementById('in').value.trim(),a=+document.getElementById('ia').value;if(!n)return;S.months[sel].items.push({name:n,amount:a})}
+ else if(t.id==='addm'){const k=document.getElementById('newm').value;if(!k||S.months[k])return;const mo=+k.slice(5);S.months[k]={items:S.recurring.filter(r=>{const f=r.freq||'monthly';return f==='monthly'||(f==='yearly'&&+r.month===mo)||(f==='once'&&r.on===k)}).map(r=>({name:r.name,amount:r.amount,rec:1})),water:{total:0,readings:{}},paid:{}};sel=k}
+ else if(t.id==='save'){return save()}
+ else return;
+ render();
+});
+app.addEventListener('input',e=>{
+ const t=e.target,d=t.dataset;
+ if(d.amt!==undefined)S.months[sel].items[+d.amt].amount=+t.value;
+ else if(d.wt!==undefined)S.months[sel].water.total=+t.value;
+ else if(d.wr!==undefined)S.months[sel].water.readings[d.wr]=t.value===''?'':+t.value;
+ else if(d.h){const[i,f]=d.h.split('.');S.houses[i][f]=t.value}
+ else if(d.r){const[i,f]=d.r.split('.');S.recurring[i][f]=f==='amount'?+t.value:t.value}
+ else if(t.id==='an')S.apt.name=t.value;else if(t.id==='aa')S.apt.address=t.value;else if(t.id==='at')S.apt.term=t.value;
+});
+app.addEventListener('change',e=>{const d=e.target.dataset;if(d.amt!==undefined||d.wt!==undefined||d.wr!==undefined||d.r)render()});
+async function save(){
+ if(!art){msg='Saving is unavailable here.';return render()}
+ const c=document.documentElement.cloneNode(true);
+ c.querySelector('#app').innerHTML='';
+ c.querySelector('#data').textContent=JSON.stringify(S).replace(/</g,'\\u003c');
+ try{await art.publish('<!doctype html>\n'+c.outerHTML)}catch(err){msg=err&&err.code==='conflict'?'Someone else saved first; reloading.':'Could not save: '+(err&&err.message||err);render()}
+}
+render();
+(async()=>{try{
+ const u=await claude.use('user');isAdmin=u?!!(await u.canEdit()):false;
+ art=isAdmin?await claude.use('artifact'):null;if(!art)isAdmin=false;
+ if(isAdmin)render();
+}catch(e){}})();
+</script></body></html>
