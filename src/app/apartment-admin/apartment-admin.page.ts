@@ -6,10 +6,13 @@ import { DataService } from '../services/data.service';
 import { currentMonthId, isValidMonthId } from '../services/month-utils';
 import { ToastComponent } from '../toast/toast.component';
 
+export type HouseNumberOrder = 'floor' | 'position';
+
 export function generateHouseNumbersForFloors(
   floorCount: number,
   housesPerFloor: number,
   includeGroundFloor: boolean,
+  order: HouseNumberOrder = 'floor',
 ): string[] {
   if (
     !Number.isInteger(floorCount)
@@ -34,9 +37,17 @@ export function generateHouseNumbersForFloors(
       numbers.push(`G${String(house).padStart(2, '0')}`);
     }
   }
-  for (let floor = 1; floor <= floorCount; floor += 1) {
+  if (order === 'position') {
     for (let house = 1; house <= housesPerFloor; house += 1) {
-      numbers.push(`${floor}${String(house).padStart(2, '0')}`);
+      for (let floor = 1; floor <= floorCount; floor += 1) {
+        numbers.push(`${floor}${String(house).padStart(2, '0')}`);
+      }
+    }
+  } else {
+    for (let floor = 1; floor <= floorCount; floor += 1) {
+      for (let house = 1; house <= housesPerFloor; house += 1) {
+        numbers.push(`${floor}${String(house).padStart(2, '0')}`);
+      }
     }
   }
   return numbers;
@@ -46,6 +57,7 @@ export function generateHouseNumbersForFloors(
   selector: 'app-apartment-admin-page',
   imports: [FormsModule, RouterLink, ToastComponent],
   templateUrl: './apartment-admin.page.html',
+  styleUrl: './apartment-admin.page.scss',
 })
 export class ApartmentAdminPage implements OnInit {
   protected readonly apartment = signal<Apartment | null>(null);
@@ -63,7 +75,8 @@ export class ApartmentAdminPage implements OnInit {
   protected houses: House[] = [];
   protected floorCount = 1;
   protected housesPerFloor = 2;
-  protected includeGroundFloor = true;
+  protected includeGroundFloor = false;
+  protected generateAcrossFloors = true;
 
   constructor(
     private readonly route: ActivatedRoute,
@@ -205,6 +218,7 @@ export class ApartmentAdminPage implements OnInit {
         this.floorCount,
         this.housesPerFloor,
         this.includeGroundFloor,
+        this.generateAcrossFloors ? 'position' : 'floor',
       );
       const existingByNumber = new Map(
         this.houses.map((house) => [house.number.trim().toLowerCase(), house]),

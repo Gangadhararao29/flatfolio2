@@ -47,6 +47,7 @@ interface MeterReadingSummary {
   selector: 'app-apartment-page',
   imports: [FormsModule, RouterLink, ToastComponent],
   templateUrl: './apartment.page.html',
+  styleUrl: './apartment.page.scss',
 })
 export class ApartmentPage implements OnInit, OnDestroy {
   protected readonly apartment = signal<Apartment | null>(null);

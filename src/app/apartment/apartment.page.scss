@@ -1,0 +1,625 @@
+:host {
+  display: block;
+}
+
+.apartment-page {
+  min-height: 100vh;
+  color: #1d2925;
+  background: #f6f7f3;
+}
+
+.apartment-container {
+  max-width: 1160px;
+  padding: 0.65rem 1rem 2.5rem;
+}
+
+.site-header,
+.brand,
+.admin-link,
+.apartment-hero .card-body,
+.apartment-meta,
+.monthly-heading,
+.monthly-actions,
+.month-note,
+.editor-heading,
+.category-editor-heading,
+.custom-columns-heading,
+.payment-section h3,
+.save-bar,
+.section-heading,
+.bill-heading {
+  display: flex;
+  align-items: center;
+}
+
+.site-header {
+  min-height: 64px;
+  justify-content: space-between;
+  border-bottom: 1px solid rgba(29, 41, 37, 0.1);
+}
+
+.brand {
+  gap: 0.6rem;
+  color: #173c31;
+  font-size: 1.15rem;
+  font-weight: 750;
+  letter-spacing: -0.06em;
+  text-decoration: none;
+}
+
+.brand-mark,
+.apartment-hero-icon,
+.section-icon,
+.empty-state-icon {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 0.8rem;
+}
+
+.brand-mark {
+  width: 2.15rem;
+  color: #fff;
+  background: #1f6f5c;
+}
+
+.admin-link {
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.7rem;
+  color: #1f6f5c;
+  background: #e8f1eb;
+  font-size: 0.82rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.admin-link:hover {
+  color: #165646;
+  background: #dcebe1;
+}
+
+.apartment-hero,
+.workspace-card {
+  border: 1px solid #e4eae3;
+  border-radius: 1rem;
+  background: #fff;
+  box-shadow: 0 8px 26px rgba(38, 67, 52, 0.055);
+}
+
+.apartment-hero {
+  margin: 1.1rem 0 0.85rem;
+  overflow: hidden;
+  background: linear-gradient(115deg, #fff 58%, #edf5ef);
+}
+
+.apartment-hero .card-body {
+  gap: 1rem;
+  padding: clamp(1rem, 3vw, 1.65rem);
+}
+
+.apartment-hero-icon {
+  width: 3.4rem;
+  color: #1f6f5c;
+  background: #e8f1eb;
+  font-size: 1.35rem;
+}
+
+.apartment-identity {
+  min-width: 0;
+}
+
+.eyebrow {
+  margin: 0 0 0.3rem;
+  color: #1f6f5c;
+  font-size: 0.67rem;
+  font-weight: 750;
+  letter-spacing: 0.1em;
+}
+
+.apartment-identity h1 {
+  margin: 0;
+  color: #1d2925;
+  font-size: clamp(1.65rem, 4vw, 2.25rem);
+  font-weight: 700;
+  letter-spacing: -0.06em;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.apartment-meta {
+  flex-wrap: wrap;
+  gap: 0.45rem 1rem;
+  margin-top: 0.55rem;
+  color: #68776e;
+  font-size: 0.82rem;
+}
+
+.apartment-meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.monthly-card {
+  margin-bottom: 0.85rem;
+}
+
+.workspace-card .card-body,
+.monthly-card .card-body {
+  padding: clamp(0.9rem, 2.5vw, 1.35rem);
+}
+
+.monthly-heading,
+.editor-heading,
+.category-editor-heading,
+.custom-columns-heading,
+.bill-heading {
+  justify-content: space-between;
+  gap: 0.8rem;
+}
+
+.monthly-heading h2,
+.editor-heading h2,
+.section-heading h2,
+.bill-heading h2,
+.empty-bill-card h2,
+.unlock-card h2 {
+  margin: 0;
+  color: #23392f;
+  font-size: clamp(1.1rem, 2vw, 1.35rem);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+}
+
+.monthly-heading .eyebrow,
+.editor-heading .eyebrow,
+.section-heading .eyebrow,
+.bill-heading .eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.monthly-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.55rem;
+}
+
+.monthly-actions .btn,
+.unlock-card .btn,
+.save-bar .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 2.55rem;
+  border-radius: 0.7rem;
+  font-size: 0.84rem;
+  font-weight: 650;
+}
+
+.month-note {
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 0.8rem 0 0.65rem;
+  color: #68776e;
+  font-size: 0.77rem;
+  line-height: 1.5;
+}
+
+.month-note i {
+  flex: 0 0 auto;
+  margin-top: 0.1rem;
+  color: #1f6f5c;
+}
+
+.unlock-card,
+.editor-card {
+  margin-bottom: 0.85rem;
+}
+
+.unlock-card h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.55rem;
+}
+
+.unlock-card h2 i,
+.editor-section h3 i,
+.custom-columns-heading h3 i,
+.payment-section h3 i {
+  color: #1f6f5c;
+}
+
+.editor-heading {
+  align-items: flex-start;
+  margin-bottom: 1rem;
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid #edf0eb;
+}
+
+.editor-heading > div {
+  min-width: 0;
+}
+
+.editor-heading > button {
+  flex: 0 0 auto;
+}
+
+.editor-section {
+  margin-bottom: 0.75rem;
+  padding: 0.9rem;
+  border: 1px solid #e6ebe4;
+  border-radius: 0.85rem;
+  background: #fbfcfa;
+}
+
+.editor-section h3,
+.custom-columns-heading h3,
+.payment-section h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0 0 0.45rem;
+  color: #293d32;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.meter-card > p {
+  max-width: 68rem;
+  line-height: 1.5;
+}
+
+.category-editor-heading {
+  align-items: flex-start;
+  margin-bottom: 0.7rem;
+}
+
+.category-editor-heading h3 {
+  margin: 0 0 0.3rem;
+  color: #293d32;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.category-editor-heading .input-group {
+  width: min(14rem, 100%);
+  flex: 0 1 14rem;
+}
+
+.category-editor .table,
+.meter-card .table,
+.bill-table-wrap .table,
+.meter-summary-table {
+  margin-bottom: 0;
+  font-size: 0.84rem;
+}
+
+.category-editor .table thead,
+.meter-card .table thead,
+.bill-table-wrap .table thead,
+.meter-summary-table thead {
+  color: #65756c;
+  font-size: 0.73rem;
+}
+
+.custom-columns-heading {
+  margin: 1.2rem 0 0.65rem;
+}
+
+.custom-columns-heading h3 {
+  margin-bottom: 0.25rem;
+}
+
+.custom-column .d-flex {
+  align-items: center;
+}
+
+.custom-column .d-flex > input {
+  min-width: 0;
+}
+
+.payment-section {
+  margin-top: 1.2rem;
+}
+
+.payment-section h3 {
+  margin-bottom: 0.65rem;
+}
+
+.payment-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.payment-list label {
+  border-color: #e1e9e1 !important;
+  background: #fbfcfa;
+  color: #40574a;
+  font-size: 0.82rem;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.payment-list label:has(input:checked) {
+  border-color: #b4d7c8 !important;
+  background: #eaf4ee;
+  color: #165646;
+}
+
+.save-bar {
+  justify-content: flex-end;
+  margin-top: 1rem;
+}
+
+.section-heading {
+  gap: 0.7rem;
+  margin-bottom: 0.85rem;
+}
+
+.section-icon {
+  width: 2.5rem;
+  color: #1f6f5c;
+  background: #e8f1eb;
+  font-size: 1rem;
+}
+
+.summary-card {
+  height: 100%;
+  min-height: 7rem;
+  border: 1px solid #e5ebe4;
+  border-radius: 0.85rem;
+  background: #fbfcfa;
+}
+
+.summary-card-body {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.55rem;
+  padding: 0.85rem;
+}
+
+.summary-card strong {
+  color: #263a30;
+  font-size: 1.08rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+.total-summary-card {
+  border-color: #cfe4d8;
+  background: #eaf4ee;
+}
+
+.total-summary-card strong {
+  color: #165646;
+  font-size: 1.2rem;
+}
+
+.flat-bill-card {
+  margin-bottom: 0;
+}
+
+.bill-heading {
+  margin-bottom: 0.85rem;
+}
+
+.bill-table-wrap {
+  border: 1px solid #e7ece6;
+  border-radius: 0.75rem;
+}
+
+.bill-table-wrap .table thead th,
+.meter-summary-table thead th {
+  background: #f7faf6;
+}
+
+.bill-table-wrap .table thead th:first-child,
+.bill-table-wrap .table tbody th[scope="row"] {
+  position: sticky;
+  left: 0;
+}
+
+.bill-table-wrap .table thead th:first-child {
+  z-index: 3;
+  background: #f7faf6;
+}
+
+.bill-table-wrap .table tbody th[scope="row"] {
+  z-index: 2;
+  background: #fff;
+}
+
+.meter-summary {
+  margin-top: 0.75rem;
+  margin-bottom: 0;
+  padding: 0.9rem;
+  border-color: #dce8df;
+  background: #f7faf7;
+}
+
+.meter-summary-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.meter-summary-heading h3 {
+  margin: 0;
+  font-size: 0.98rem;
+}
+
+.meter-usage {
+  display: inline-flex;
+  min-width: 2.75rem;
+  justify-content: center;
+  padding: 0.25rem 0.45rem;
+  border-radius: 999px;
+  color: #165646;
+  background: #eaf4ee;
+  font-weight: 650;
+}
+
+.empty-bill-card {
+  text-align: center;
+}
+
+.empty-state-icon {
+  width: 3rem;
+  margin: 0 auto 0.65rem;
+  color: #1f6f5c;
+  background: #e8f1eb;
+  font-size: 1.2rem;
+}
+
+.empty-bill-card h2 {
+  margin-bottom: 0.4rem;
+}
+
+.admin-link:focus-visible,
+.payment-list label:focus-within {
+  outline: 3px solid #6aa68a;
+  outline-offset: 3px;
+}
+
+@media (max-width: 640px) {
+  .apartment-container {
+    padding: 0.35rem 0.75rem 1.25rem;
+  }
+
+  .site-header {
+    min-height: 56px;
+  }
+
+  .brand {
+    font-size: 1.05rem;
+  }
+
+  .brand-mark {
+    width: 1.95rem;
+  }
+
+  .admin-link {
+    padding: 0.42rem 0.6rem;
+    font-size: 0.77rem;
+  }
+
+  .apartment-hero {
+    margin-top: 0.8rem;
+  }
+
+  .apartment-hero .card-body {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .apartment-hero-icon {
+    width: 2.7rem;
+    border-radius: 0.7rem;
+    font-size: 1.1rem;
+  }
+
+  .apartment-meta {
+    gap: 0.35rem 0.75rem;
+    font-size: 0.75rem;
+  }
+
+  .monthly-heading,
+  .editor-heading {
+    align-items: flex-start;
+  }
+
+  .monthly-heading {
+    flex-direction: column;
+  }
+
+  .monthly-actions {
+    display: grid;
+    width: 100%;
+    grid-template-columns: 1fr;
+  }
+
+  .monthly-actions .btn {
+    width: 100%;
+  }
+
+  .month-note {
+    font-size: 0.73rem;
+  }
+
+  .editor-section {
+    padding: 0.7rem;
+  }
+
+  .category-editor-heading {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .category-editor-heading .input-group {
+    width: 100%;
+    flex-basis: auto;
+  }
+
+  .custom-column .d-flex {
+    flex-wrap: wrap;
+  }
+
+  .custom-column .d-flex > button {
+    flex: 0 0 auto;
+  }
+
+  .save-bar .btn {
+    width: 100%;
+  }
+
+  .summary-card {
+    min-height: 6rem;
+  }
+
+  .summary-card-body {
+    padding: 0.7rem;
+  }
+
+  .bill-heading {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .meter-summary {
+    padding: 0.7rem;
+  }
+
+  .meter-summary-heading {
+    align-items: flex-start;
+  }
+
+  .unlock-card .row .col-auto {
+    flex: 1 1 auto;
+  }
+
+  .unlock-card .row .col-auto .btn {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .apartment-page *,
+  .apartment-page *::before,
+  .apartment-page *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
