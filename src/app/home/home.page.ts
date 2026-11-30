@@ -5,5 +5,8 @@ import { RouterLink } from '@angular/router';
   selector: 'app-home-page',
   imports: [RouterLink],
   templateUrl: './home.page.html',
+  styleUrl: './home.page.scss',
 })
-export class HomePage {}
+export class HomePage {
+  protected readonly version = '0.0.0';
+}
