@@ -71,9 +71,8 @@ export class ApartmentAdminPage implements OnInit {
   protected location = '';
   protected startMonth = '';
   protected maxStartMonth = '';
-  protected googlePlaceId = '';
   protected houses: House[] = [];
-  protected floorCount = 1;
+  protected floorCount = 5;
   protected housesPerFloor = 2;
   protected includeGroundFloor = false;
   protected generateAcrossFloors = true;
@@ -114,7 +113,6 @@ export class ApartmentAdminPage implements OnInit {
     this.error.set('');
     this.notice.set('');
     const houses = this.houses.map((house) => house.number.trim());
-    const placeId = this.googlePlaceId.trim();
 
     if (
       !this.name.trim()
@@ -124,10 +122,6 @@ export class ApartmentAdminPage implements OnInit {
       || !this.isStartMonthValid()
     ) {
       this.error.set('Enter the apartment name, location, a valid start month, and at least one flat number.');
-      return;
-    }
-    if (placeId && !/^[A-Za-z0-9_-]+$/.test(placeId)) {
-      this.error.set('Enter a valid Google Maps Place ID using letters, numbers, underscores, and hyphens.');
       return;
     }
     if (new Set(houses.map((number) => number.toLowerCase())).size !== houses.length) {
@@ -141,7 +135,6 @@ export class ApartmentAdminPage implements OnInit {
         name: this.name,
         location: this.location,
         startMonth: this.startMonth,
-        placeId: placeId || undefined,
         houses,
       });
       await this.router.navigate(['/admin']);
@@ -218,7 +211,7 @@ export class ApartmentAdminPage implements OnInit {
         this.floorCount,
         this.housesPerFloor,
         this.includeGroundFloor,
-        this.generateAcrossFloors ? 'position' : 'floor',
+        this.generateAcrossFloors ? 'floor' : 'position',
       );
       const existingByNumber = new Map(
         this.houses.map((house) => [house.number.trim().toLowerCase(), house]),

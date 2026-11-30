@@ -9,6 +9,7 @@ import {
   parseCentsInput,
 } from '../services/billing';
 import { DataService } from '../services/data.service';
+import { RecentApartmentsService } from '../services/recent-apartments.service';
 import { Apartment, ChargeCategory, MonthlyBill } from '../models/models';
 import {
   currentMonthId,
@@ -94,6 +95,7 @@ export class ApartmentPage implements OnInit, OnDestroy {
   constructor(
     private readonly route: ActivatedRoute,
     private readonly data: DataService,
+    private readonly recentApartments: RecentApartmentsService,
   ) {}
 
   ngOnInit(): void {
@@ -508,6 +510,11 @@ export class ApartmentPage implements OnInit, OnDestroy {
         .sort()[0] ?? currentMonth;
       const startMonth = apartment.startMonth || legacyStartMonth;
       this.apartment.set({ ...apartment, startMonth });
+      try {
+        this.recentApartments.recordVisit(apartment);
+      } catch (error) {
+        this.error.set(error instanceof Error ? error.message : 'Could not save this apartment to your recent list.');
+      }
       this.months.set(months);
       const visibleMonths = new Set(monthRangeDescending(startMonth, currentMonth));
       const latestBill = months.find((bill) => visibleMonths.has(bill.month));

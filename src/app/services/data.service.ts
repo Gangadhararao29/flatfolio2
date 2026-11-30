@@ -129,22 +129,15 @@ export class DataService {
     name: string;
     location: string;
     startMonth: string;
-    placeId?: string;
     houses: string[];
   }): Promise<{ apartmentId: string; editorToken: string }> {
     const { firestore, db } = await this.firestore();
     const { collection, doc, runTransaction } = firestore;
-    const placeId = input.placeId?.trim() ?? '';
-    if (placeId && !/^[A-Za-z0-9_-]+$/.test(placeId)) {
-      throw new Error('Enter a valid Google Maps Place ID using letters, numbers, underscores, and hyphens.');
-    }
     if (!isValidMonthId(input.startMonth) || input.startMonth > currentMonthId()) {
       throw new Error('Choose a valid start month that is not in the future.');
     }
 
-    const apartmentRef = placeId
-      ? doc(db, 'apartments', placeId)
-      : doc(collection(db, 'apartments'));
+    const apartmentRef = doc(collection(db, 'apartments'));
     const editorToken = this.generateSecret();
     const editorTokenRef = doc(db, 'apartmentEditorTokens', editorToken);
     const editorTokenVersion = 1;
@@ -156,7 +149,7 @@ export class DataService {
     await runTransaction(db, async (transaction) => {
       const existingApartment = await transaction.get(apartmentRef);
       if (existingApartment.exists()) {
-        throw new Error('An apartment with this ID already exists. Choose a different Place ID or leave it blank to generate one.');
+        throw new Error('An apartment with this ID already exists. Please try again.');
       }
 
       transaction.set(apartmentRef, {

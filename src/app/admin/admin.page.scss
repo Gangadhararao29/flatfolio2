@@ -13,6 +13,7 @@
 }
 
 .admin-header,
+.header-actions,
 .brand-link,
 .admin-user,
 .admin-avatar,
@@ -32,6 +33,10 @@
   min-height: 72px;
   justify-content: space-between;
   border-bottom: 1px solid rgba(29, 41, 37, 0.1);
+}
+
+.header-actions {
+  gap: 0.6rem;
 }
 
 .brand-link {
@@ -473,6 +478,19 @@
 
   .admin-user {
     gap: 0.4rem;
+  }
+
+  .header-actions {
+    gap: 0.35rem;
+  }
+
+  .home-link {
+    width: 2.2rem;
+    padding: 0;
+  }
+
+  .home-link span {
+    display: none;
   }
 
   .admin-avatar {

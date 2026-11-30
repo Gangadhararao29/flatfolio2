@@ -5,16 +5,24 @@
         <span class="brand-mark"><i class="bi bi-buildings" aria-hidden="true"></i></span>
         <span>flatfolio</span>
       </a>
-      @if (user(); as currentUser) {
-        <div class="admin-user">
-          <span class="admin-avatar"><i class="bi bi-person-fill" aria-hidden="true"></i></span>
-          <span class="admin-user-email">{{ currentUser.email }}</span>
-          <button class="signout-button" type="button" (click)="signOut()">
-            <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
-            <span>Sign out</span>
-          </button>
-        </div>
-      }
+      <div class="header-actions">
+        @if (!user()) {
+          <a class="card-action home-link" routerLink="/" aria-label="Go to home" title="Go to home">
+            <i class="bi bi-house-door" aria-hidden="true"></i>
+            <span>Home</span>
+          </a>
+        }
+        @if (user(); as currentUser) {
+          <div class="admin-user">
+            <span class="admin-avatar"><i class="bi bi-person-fill" aria-hidden="true"></i></span>
+            <span class="admin-user-email">{{ currentUser.email }}</span>
+            <button class="signout-button" type="button" (click)="signOut()">
+              <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
+              <span>Sign out</span>
+            </button>
+          </div>
+        }
+      </div>
     </header>
 
     @if (error()) {
