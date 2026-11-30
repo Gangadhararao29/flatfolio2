@@ -54,19 +54,30 @@
             <button
               class="btn btn-outline theme-secondary"
               type="button"
-              (click)="addNextMonth()"
+              (click)="prepareNextBill()"
               [disabled]="saving()"
             >
               <i class="bi bi-calendar-plus" aria-hidden="true"></i>
-              {{ nextMonthHasBill() ? 'Edit next month’s bill' : 'Prepare next month’s bill' }}
+              {{ billToPrepareHasBill() ? 'Edit' : 'Prepare' }}
+              {{ monthLabel(billToPrepareMonth()) }} bill
+            </button>
+            <button
+              class="icon-button month-help-toggle"
+              type="button"
+              [attr.aria-expanded]="expandedMonthHelp()"
+              aria-controls="monthly-help"
+              [attr.aria-label]="expandedMonthHelp() ? 'Hide billing month help' : 'Show billing month help'"
+              [attr.title]="expandedMonthHelp() ? 'Hide billing month help' : 'Show billing month help'"
+              (click)="toggleMonthHelp()"
+            >
+              <i class="bi bi-info-circle" aria-hidden="true"></i>
             </button>
           </div>
         </div>
-        <p class="month-note">
-          <i class="bi bi-info-circle" aria-hidden="true"></i>
-          You can edit last month or this month, and prepare next month anytime. Next month’s water
-          readings use this month’s saved readings when available; reopen it after saving this month
-          to refresh them.
+        <p class="month-note" id="monthly-help" [hidden]="!expandedMonthHelp()">
+          Bills are postpaid: during December, complete November’s bill first. Prepare bills in
+          order; December becomes available after November is saved. A new bill uses the latest
+          earlier saved water readings, and reopening it refreshes them.
         </p>
 
         @if (monthOptions().length > 0) {
@@ -164,7 +175,7 @@
               <p class="eyebrow"><i class="bi bi-pencil-square" aria-hidden="true"></i> EDIT MONTHLY BILL</p>
               <h2>Update {{ monthLabel(selectedMonth()) }}</h2>
               <p class="fg-secondary mb-0">Changes apply only to the selected month.</p>
-              @if (isNextMonthSelected()) {
+              @if (isNewBillSelected()) {
                 <p class="small fg-secondary mb-0 mt-1">
                   Expense amounts and month-only columns are copied from the latest earlier bill.
                   Water readings follow their separate carry-forward logic; payment statuses start unpaid.
@@ -181,195 +192,204 @@
             </button>
           </div>
 
-          @for (group of meterReadingGroups(); track group.key) {
-            <div class="editor-section meter-card">
-              <div class="meter-card-heading">
-                <h3><i class="bi bi-speedometer2" aria-hidden="true"></i>{{ group.label }} meter readings</h3>
-                <button
-                  class="icon-button meter-help-toggle"
-                  type="button"
-                  [attr.aria-expanded]="expandedMeterHelp().has(group.key)"
-                  [attr.aria-controls]="'meter-help-' + $index"
-                  [attr.aria-label]="
-                    (expandedMeterHelp().has(group.key) ? 'Hide ' : 'Show ')
-                      + group.label + ' meter reading help'
-                  "
-                  [attr.title]="
-                    (expandedMeterHelp().has(group.key) ? 'Hide ' : 'Show ')
-                      + group.label + ' meter reading help'
-                  "
-                  (click)="toggleMeterHelp(group.key)"
-                >
-                  <i class="bi bi-info-circle" aria-hidden="true"></i>
-                </button>
-              </div>
-              <p
-                class="small fg-secondary meter-help"
-                [hidden]="!expandedMeterHelp().has(group.key)"
-                [attr.id]="'meter-help-' + $index"
-              >
-                Usage is calculated as current minus previous reading and shared by usage-based
-                labels in this group. Previous readings use the latest earlier bill when available;
-                otherwise they start at zero. For next month, reopening the bill refreshes previous
-                readings from the latest saved month.
-              </p>
-              <div class="table-responsive">
-                <table class="table table-sm align-middle mb-0">
-                  <thead>
-                    <tr>
-                      <th scope="col">Flat</th>
-                      <th scope="col">Previous reading</th>
-                      <th scope="col">Current reading</th>
-                      <th scope="col">Usage</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (house of apartment.houses; track house.id) {
-                      <tr>
-                        <th scope="row">{{ house.number }}</th>
-                        <td>
-                          <input
-                            class="form-control form-control-sm"
-                            type="number"
-                            min="0"
-                            step="any"
-                            [attr.aria-label]="
-                              group.label + ' previous reading for flat ' + house.number
-                            "
-                            [(ngModel)]="meterReadingDrafts[group.key][house.id].previous"
-                            [ngModelOptions]="{ standalone: true }"
-                          />
-                        </td>
-                        <td>
-                          <input
-                            class="form-control form-control-sm"
-                            type="number"
-                            min="0"
-                            step="any"
-                            [attr.aria-label]="
-                              group.label + ' current reading for flat ' + house.number
-                            "
-                            [(ngModel)]="meterReadingDrafts[group.key][house.id].current"
-                            [ngModelOptions]="{ standalone: true }"
-                          />
-                        </td>
-                        <td class="fg-secondary">{{ meterReadingUsage(group.key, house.id) }}</td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          }
-
-          <div class="d-grid gap-2 md:gap-3">
-            @for (category of apartment.categories; track category.id) {
-              <div class="editor-section category-editor">
-                <div class="category-editor-heading">
-                  <div>
-                    <div class="category-title-row">
-                      <h3>{{ category.label }}</h3>
-                      <span
-                        class="allocation-tag"
-                        [class.allocation-tag-equal]="category.allocation === 'equal'"
-                        [class.allocation-tag-manual]="category.allocation === 'manual'"
-                        [class.allocation-tag-fixed]="category.allocation === 'fixed'"
-                        [class.allocation-tag-usage]="category.allocation === 'usage'"
+          @for (expenseGroup of expenseGroups; track expenseGroup.id) {
+            <section class="expense-group-editor">
+              <h3 class="expense-group-heading">{{ expenseGroup.label }}</h3>
+              @if (expenseGroup.id === 'water') {
+                @for (group of meterReadingGroups(); track group.key) {
+                  <div class="editor-section meter-card">
+                    <div class="meter-card-heading">
+                      <h3><i class="bi bi-speedometer2" aria-hidden="true"></i>{{ group.label }} meter readings</h3>
+                      <button
+                        class="icon-button meter-help-toggle"
+                        type="button"
+                        [attr.aria-expanded]="expandedMeterHelp().has(group.key)"
+                        [attr.aria-controls]="'meter-help-' + $index"
+                        [attr.aria-label]="
+                          (expandedMeterHelp().has(group.key) ? 'Hide ' : 'Show ')
+                            + group.label + ' meter reading help'
+                        "
+                        [attr.title]="
+                          (expandedMeterHelp().has(group.key) ? 'Hide ' : 'Show ')
+                            + group.label + ' meter reading help'
+                        "
+                        (click)="toggleMeterHelp(group.key)"
                       >
-                        {{ allocationLabel(category.allocation) }}
-                      </span>
+                        <i class="bi bi-info-circle" aria-hidden="true"></i>
+                      </button>
+                    </div>
+                    <p
+                      class="small fg-secondary meter-help"
+                      [hidden]="!expandedMeterHelp().has(group.key)"
+                      [attr.id]="'meter-help-' + $index"
+                    >
+                      Usage is calculated as current minus previous reading and shared by usage-based
+                      labels in this group. Previous readings use the latest earlier bill when available;
+                      otherwise they start at zero. For next month, reopening the bill refreshes previous
+                      readings from the latest saved month.
+                    </p>
+                    <div class="table-responsive">
+                      <table class="table table-sm align-middle mb-0">
+                        <thead>
+                          <tr>
+                            <th scope="col">Flat</th>
+                            <th scope="col">Previous reading</th>
+                            <th scope="col">Current reading</th>
+                            <th scope="col">Usage</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          @for (house of apartment.houses; track house.id) {
+                            <tr>
+                              <th scope="row">{{ house.number }}</th>
+                              <td>
+                                <input
+                                  class="form-control form-control-sm"
+                                  type="number"
+                                  min="0"
+                                  step="any"
+                                  [attr.aria-label]="
+                                    group.label + ' previous reading for flat ' + house.number
+                                  "
+                                  [(ngModel)]="meterReadingDrafts[group.key][house.id].previous"
+                                  [ngModelOptions]="{ standalone: true }"
+                                />
+                              </td>
+                              <td>
+                                <input
+                                  class="form-control form-control-sm"
+                                  type="number"
+                                  min="0"
+                                  step="any"
+                                  [attr.aria-label]="
+                                    group.label + ' current reading for flat ' + house.number
+                                  "
+                                  [(ngModel)]="meterReadingDrafts[group.key][house.id].current"
+                                  [ngModelOptions]="{ standalone: true }"
+                                />
+                              </td>
+                              <td class="fg-secondary">{{ meterReadingUsage(group.key, house.id) }}</td>
+                            </tr>
+                          }
+                        </tbody>
+                      </table>
                     </div>
                   </div>
-                  @if (category.allocation === 'equal' || category.allocation === 'usage') {
-                    <div class="input-group">
-                      <span class="input-group-text">₹</span>
-                      <input
-                        class="form-control"
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        [attr.aria-label]="category.label + ' total'"
-                        [(ngModel)]="categoryDrafts[category.id].total"
-                        [ngModelOptions]="{ standalone: true }"
-                      />
+                }
+              }
+              <div class="d-grid gap-2 md:gap-3">
+                @for (category of categoriesForGroup(expenseGroup.id); track category.id) {
+                  <div class="editor-section category-editor">
+                    <div class="category-editor-heading">
+                      <div>
+                        <div class="category-title-row">
+                          <h3>{{ category.label }}</h3>
+                          <span
+                            class="allocation-tag"
+                            [class.allocation-tag-equal]="groupAllocation(category.group) === 'equal'"
+                            [class.allocation-tag-manual]="groupAllocation(category.group) === 'manual'"
+                            [class.allocation-tag-fixed]="groupAllocation(category.group) === 'fixed'"
+                            [class.allocation-tag-usage]="groupAllocation(category.group) === 'usage'"
+                          >
+                            {{ allocationLabel(groupAllocation(category.group) ?? 'equal') }}
+                          </span>
+                        </div>
+                      </div>
+                      @if (
+                        groupAllocation(category.group) === 'equal'
+                          || groupAllocation(category.group) === 'usage'
+                      ) {
+                        <div class="input-group">
+                          <span class="input-group-text">₹</span>
+                          <input
+                            class="form-control"
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            [attr.aria-label]="category.label + ' total'"
+                            [(ngModel)]="categoryDrafts[category.id].total"
+                            [ngModelOptions]="{ standalone: true }"
+                          />
+                        </div>
+                      }
                     </div>
-                  }
-                </div>
 
-                @if (category.allocation === 'fixed') {
-                  <p class="small fg-secondary mb-0">
-                    Each flat is charged {{ money(category.fixedAmountCents) }}.
-                  </p>
-                } @else if (
-                  category.allocation === 'manual'
-                    || (category.allocation === 'usage' && !category.groupLabel.trim())
-                ) {
-                  <div class="table-responsive">
-                    <table class="table table-sm align-middle mb-0">
-                      <thead>
-                        <tr>
-                          <th scope="col">Flat</th>
-                          @if (category.allocation === 'usage') {
-                            <th scope="col">{{ category.usageUnit || 'Usage' }}</th>
-                          }
-                          @if (category.allocation === 'manual') {
-                            <th scope="col">Amount (₹)</th>
-                          }
-                          @if (category.allocation === 'usage') {
-                            <th scope="col">Allocated amount</th>
-                          }
-                        </tr>
-                      </thead>
-                      <tbody>
-                        @for (house of apartment.houses; track house.id) {
-                          <tr>
-                            <th scope="row">{{ house.number }}</th>
-                            @if (category.allocation === 'usage') {
-                              <td>
-                                <input
-                                  class="form-control form-control-sm"
-                                  type="number"
-                                  min="0"
-                                  step="0.01"
-                                  [attr.aria-label]="
-                                    category.usageUnit + ' for flat ' + house.number
-                                  "
-                                  [(ngModel)]="categoryDrafts[category.id].usage[house.id]"
-                                  [ngModelOptions]="{ standalone: true }"
-                                />
-                              </td>
+                    @if (groupAllocation(category.group) === 'fixed') {
+                      <p class="small fg-secondary mb-0">
+                        Each flat is charged {{ money(category.fixedAmountCents) }}.
+                      </p>
+                    } @else if (
+                      groupAllocation(category.group) === 'manual'
+                        || (groupAllocation(category.group) === 'usage' && category.group !== 'water')
+                    ) {
+                      <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0">
+                          <thead>
+                            <tr>
+                              <th scope="col">Flat</th>
+                              @if (groupAllocation(category.group) === 'usage') {
+                                <th scope="col">{{ category.usageUnit || 'Usage' }}</th>
+                              }
+                              @if (groupAllocation(category.group) === 'manual') {
+                                <th scope="col">Amount (₹)</th>
+                              }
+                              @if (groupAllocation(category.group) === 'usage') {
+                                <th scope="col">Allocated amount</th>
+                              }
+                            </tr>
+                          </thead>
+                          <tbody>
+                            @for (house of apartment.houses; track house.id) {
+                              <tr>
+                                <th scope="row">{{ house.number }}</th>
+                                @if (groupAllocation(category.group) === 'usage') {
+                                  <td>
+                                    <input
+                                      class="form-control form-control-sm"
+                                      type="number"
+                                      min="0"
+                                      step="0.01"
+                                      [attr.aria-label]="
+                                        category.usageUnit + ' for flat ' + house.number
+                                      "
+                                      [(ngModel)]="categoryDrafts[category.id].usage[house.id]"
+                                      [ngModelOptions]="{ standalone: true }"
+                                    />
+                                  </td>
+                                }
+                                @if (groupAllocation(category.group) === 'manual') {
+                                  <td>
+                                    <input
+                                      class="form-control form-control-sm"
+                                      type="number"
+                                      min="0"
+                                      step="0.01"
+                                      [attr.aria-label]="category.label + ' for flat ' + house.number"
+                                      [(ngModel)]="categoryDrafts[category.id].amounts[house.id]"
+                                      [ngModelOptions]="{ standalone: true }"
+                                    />
+                                  </td>
+                                }
+                                @if (groupAllocation(category.group) === 'usage') {
+                                  <td class="fg-secondary">Calculated on save</td>
+                                }
+                              </tr>
                             }
-                            @if (category.allocation === 'manual') {
-                              <td>
-                                <input
-                                  class="form-control form-control-sm"
-                                  type="number"
-                                  min="0"
-                                  step="0.01"
-                                  [attr.aria-label]="category.label + ' for flat ' + house.number"
-                                  [(ngModel)]="categoryDrafts[category.id].amounts[house.id]"
-                                  [ngModelOptions]="{ standalone: true }"
-                                />
-                              </td>
-                            }
-                            @if (category.allocation === 'usage') {
-                              <td class="fg-secondary">Calculated on save</td>
-                            }
-                          </tr>
-                        }
-                      </tbody>
-                    </table>
+                          </tbody>
+                        </table>
+                      </div>
+                    }
                   </div>
                 }
               </div>
-            }
-          </div>
+            </section>
+          }
 
           <div class="custom-columns-heading">
             <div>
-              <h3><i class="bi bi-columns-gap" aria-hidden="true"></i> Month-only columns</h3>
+              <h3><i class="bi bi-columns-gap" aria-hidden="true"></i> Month-only expenses</h3>
               <p class="small fg-secondary mb-0">
-                These labels and values are saved for the selected month only.
+                These expenses are saved for the selected month only.
               </p>
             </div>
             <button
@@ -378,51 +398,158 @@
               (click)="addCustomColumn()"
             >
               <i class="bi bi-plus-lg" aria-hidden="true"></i>
-              Add column
+              Add expense
             </button>
           </div>
 
-          @for (column of customColumns; track column.id) {
-            <div class="editor-section custom-column">
-              <div class="d-flex gap-2 mb-1">
-                <input
-                  class="form-control"
-                  [attr.aria-label]="'Column label ' + $index"
-                  placeholder="Column label"
-                  [(ngModel)]="column.label"
-                  [ngModelOptions]="{ standalone: true }"
-                />
-                <button
-                  class="btn btn-outline theme-danger"
-                  type="button"
-                  (click)="removeCustomColumn(column.id)"
-                >
-                  <i class="bi bi-trash3" aria-hidden="true"></i>
-                  Remove
-                </button>
-              </div>
-              <div class="row g-2">
-                @for (house of apartment.houses; track house.id) {
-                  <div class="col-6 md:col-3">
-                    <label class="form-label small" [for]="column.id + '-' + house.id">{{
-                      house.number
-                    }}</label>
-                    <div class="input-group input-group-sm">
-                      <span class="input-group-text">₹</span>
+          @for (group of expenseGroups; track group.id) {
+            @if (customColumnsForGroup(group.id).length > 0) {
+              <section class="month-only-group mb-3">
+                <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                  <h4 class="h6 mb-0">{{ group.label }}</h4>
+                  <span
+                    class="allocation-tag"
+                    [class.allocation-tag-equal]="group.allocation === 'equal'"
+                    [class.allocation-tag-manual]="group.allocation === 'manual'"
+                    [class.allocation-tag-fixed]="group.allocation === 'fixed'"
+                    [class.allocation-tag-usage]="group.allocation === 'usage'"
+                  >
+                    {{ allocationLabel(group.allocation) }}
+                  </span>
+                </div>
+                @for (column of customColumnsForGroup(group.id); track column.id) {
+                  <div class="editor-section custom-column">
+                    <div class="d-flex gap-2 mb-1">
+                      <input
+                        class="form-control"
+                        [attr.aria-label]="'Expense label ' + $index"
+                        placeholder="Expense label"
+                        [(ngModel)]="column.label"
+                        [ngModelOptions]="{ standalone: true }"
+                      />
+                      <button
+                        class="btn btn-outline theme-danger"
+                        type="button"
+                        (click)="removeCustomColumn(column.id)"
+                      >
+                        <i class="bi bi-trash3" aria-hidden="true"></i>
+                        Remove
+                      </button>
+                    </div>
+                    <label class="form-label small mb-1" [for]="column.id + '-group'">
+                      Expense group
+                    </label>
+                    <select
+                      class="form-control form-control-sm mb-2"
+                      [id]="column.id + '-group'"
+                      [attr.aria-label]="'Expense group for ' + (column.label || 'month-only column')"
+                      [(ngModel)]="column.group"
+                      [ngModelOptions]="{ standalone: true }"
+                    >
+                      @for (option of expenseGroups; track option.id) {
+                        <option [value]="option.id">{{ option.label }}</option>
+                      }
+                    </select>
+                    @if (groupAllocation(column.group); as allocation) {
+                      <div class="d-flex align-items-center gap-2 mb-2">
+                        <span class="small fg-secondary">Group allocation</span>
+                        <span
+                          class="allocation-tag"
+                          [class.allocation-tag-equal]="allocation === 'equal'"
+                          [class.allocation-tag-manual]="allocation === 'manual'"
+                          [class.allocation-tag-fixed]="allocation === 'fixed'"
+                          [class.allocation-tag-usage]="allocation === 'usage'"
+                        >
+                          {{ allocationLabel(allocation) }}
+                        </span>
+                      </div>
+                    }
+                    @if (groupAllocation(column.group) === 'equal') {
+                      <label class="form-label small mb-1" [for]="column.id + '-total'">
+                        Total amount (₹)
+                      </label>
                       <input
                         class="form-control"
                         type="number"
                         min="0"
                         step="0.01"
-                        [id]="column.id + '-' + house.id"
-                        [(ngModel)]="column.amounts[house.id]"
+                        [id]="column.id + '-total'"
+                        [(ngModel)]="column.total"
                         [ngModelOptions]="{ standalone: true }"
                       />
-                    </div>
+                    } @else if (groupAllocation(column.group) === 'fixed') {
+                      <label class="form-label small mb-1" [for]="column.id + '-fixed'">
+                        Amount per flat (₹)
+                      </label>
+                      <input
+                        class="form-control"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        [id]="column.id + '-fixed'"
+                        [(ngModel)]="column.fixedAmount"
+                        [ngModelOptions]="{ standalone: true }"
+                      />
+                    } @else if (groupAllocation(column.group) === 'manual') {
+                      <div class="row g-2">
+                        @for (house of apartment.houses; track house.id) {
+                          <div class="col-6 md:col-3">
+                            <label class="form-label small" [for]="column.id + '-' + house.id">
+                              {{ house.number }} amount (₹)
+                            </label>
+                            <input
+                              class="form-control"
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              [id]="column.id + '-' + house.id"
+                              [(ngModel)]="column.amounts[house.id]"
+                              [ngModelOptions]="{ standalone: true }"
+                            />
+                          </div>
+                        }
+                      </div>
+                    } @else if (groupAllocation(column.group) === 'usage') {
+                      <label class="form-label small mb-1" [for]="column.id + '-total'">
+                        Invoice total (₹)
+                      </label>
+                      <input
+                        class="form-control mb-2"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        [id]="column.id + '-total'"
+                        [(ngModel)]="column.total"
+                        [ngModelOptions]="{ standalone: true }"
+                      />
+                      @if (column.group !== 'water') {
+                        <div class="row g-2">
+                          @for (house of apartment.houses; track house.id) {
+                            <div class="col-6 md:col-3">
+                              <label
+                                class="form-label small"
+                                [for]="column.id + '-' + house.id + '-usage'"
+                              >
+                                {{ house.number }} usage
+                              </label>
+                              <input
+                                class="form-control"
+                                type="number"
+                                min="0"
+                                step="any"
+                                [id]="column.id + '-' + house.id + '-usage'"
+                                [(ngModel)]="column.usage[house.id]"
+                                [ngModelOptions]="{ standalone: true }"
+                              />
+                            </div>
+                          }
+                        </div>
+                      }
+                    }
                   </div>
                 }
-              </div>
-            </div>
+              </section>
+            }
           }
 
           <div class="payment-section">
@@ -500,12 +627,18 @@
                     <div class="summary-card-body">
                       <span class="small fg-secondary">{{ group.label }}</span>
                       <strong class="text-lg fw-semibold">{{ money(group.totalCents) }}</strong>
-                      @if (group.categories.length > 1) {
+                      @if (group.categories.length > 1 || group.customColumns.length > 0) {
                         <div class="small fg-secondary">
                           @for (category of group.categories; track category.id) {
                             <div>
                               {{ category.label }}:
                               {{ money(categoryTotal(selectedBill, category.id)) }}
+                            </div>
+                          }
+                          @for (column of group.customColumns; track column.id) {
+                            <div>
+                              {{ column.label }}:
+                              {{ money(customColumnTotal(column)) }}
                             </div>
                           }
                         </div>
@@ -518,7 +651,7 @@
                             {{ meterSummary.unitLabel }}
                           </div>
                           <div>
-                            Per unit charge:
+                            Per unit:
                             @if (meterSummary.unitPriceCents === null) {
                               —
                             } @else {
@@ -579,9 +712,6 @@
                     @for (group of summaryGroups(selectedBill); track group.key) {
                       <th class="text-nowrap" scope="col">{{ group.label }}</th>
                     }
-                    @for (column of selectedBill.customColumns ?? []; track column.id) {
-                      <th class="text-nowrap" scope="col">{{ column.label }}</th>
-                    }
                     <th class="text-nowrap" scope="col">Total</th>
                     <th class="text-nowrap" scope="col">Status</th>
                   </tr>
@@ -592,9 +722,9 @@
                       <th scope="row">{{ house.number }}</th>
                       @for (group of summaryGroups(selectedBill); track group.key) {
                         <td>
-                          @if (group.categories.length > 1) {
+                          @if (group.categories.length > 1 || group.customColumns.length > 0) {
                             <div class="text-nowrap fw-semibold">
-                              {{ money(groupAmountForHouse(selectedBill, group.categories, house.id)) }}
+                              {{ money(groupAmountForHouse(selectedBill, group.categories, house.id, group.customColumns)) }}
                             </div>
                             @if (showGroupDetails()) {
                               <div class="small fg-secondary mt-1">
@@ -603,17 +733,19 @@
                                     {{ category.label }}: {{ money(amountForHouse(selectedBill, category.id, house.id)) }}
                                   </div>
                                 }
-                                </div>
-                              }
+                                @for (column of group.customColumns; track column.id) {
+                                  <div class="text-nowrap">
+                                    {{ column.label }}: {{ money(column.amountsCents[house.id] ?? 0) }}
+                                  </div>
+                                }
+                              </div>
+                            }
                           } @else {
                             <span class="text-nowrap fw-semibold">
-                              {{ money(groupAmountForHouse(selectedBill, group.categories, house.id)) }}
+                              {{ money(groupAmountForHouse(selectedBill, group.categories, house.id, group.customColumns)) }}
                             </span>
                           }
                         </td>
-                      }
-                      @for (column of selectedBill.customColumns ?? []; track column.id) {
-                        <td class="text-nowrap">{{ money(column.amountsCents[house.id] ?? 0) }}</td>
                       }
                       <td class="text-nowrap fw-semibold">
                         {{ money(totalForHouse(selectedBill, house.id)) }}

@@ -220,70 +220,120 @@
             <span class="section-icon"><i class="bi bi-receipt" aria-hidden="true"></i></span>
             Billing setup
           </h2>
+          <button class="btn btn-outline theme-secondary btn-sm" type="button" (click)="addGroup()">
+            <i class="bi bi-plus-lg" aria-hidden="true"></i>
+            Add group
+          </button>
         </div>
         <p class="small fg-secondary mb-3">
-          Add expense labels and group related items, for example Water → Manjeera and Tankers.
-          Usage-based labels in a group share its meter readings.
+          Each group has one allocation method shared by all its expenses. Water usage-based
+          expenses share the Water meter readings; usage in other groups is entered per flat.
         </p>
 
-        <div class="row g-2 md:g-3">
-          @for (category of categories(); track category.id) {
-            <div class="col-12 lg:col-6">
-              <div class="category-card">
-                <div class="d-flex align-items-end gap-2 mb-2">
-                  <div class="flex-grow-1">
-                    <label class="form-label small mb-1" [for]="currentApartment.id + '-' + category.id + '-label'">Expense label</label>
-                    <input class="form-control" [id]="currentApartment.id + '-' + category.id + '-label'"
-                      [ngModel]="category.label"
-                      (ngModelChange)="updateCategoryLabel(category.id, $event)"
-                      [ngModelOptions]="{standalone: true}">
-                  </div>
-                  <button class="btn btn-outline theme-danger flex-shrink-0" type="button"
-                    (click)="removeCategory(category.id)" [attr.aria-label]="'Remove ' + category.label">
-                    <i class="bi bi-trash3" aria-hidden="true"></i>
-                    Remove
-                  </button>
+        @for (group of groups(); track group.id) {
+          <section class="billing-group">
+            <div class="billing-group-heading">
+              <div class="billing-group-identity">
+                @if (isDefaultGroup(group.id)) {
+                <h3>{{ group.label }}</h3>
+                } @else {
+                  <label class="form-label small mb-1" [for]="group.id + '-name'">Group name</label>
+                  <input
+                    class="form-control"
+                    [id]="group.id + '-name'"
+                    [ngModel]="group.label"
+                    (ngModelChange)="updateGroupLabel(group.id, $event)"
+                    [ngModelOptions]="{ standalone: true }"
+                    placeholder="Enter group name"
+                  />
+                }
+                <p class="small fg-secondary mb-0">
+                  {{ group.id === 'water'
+                    ? 'Water usage categories can share meter readings.'
+                    : 'Expenses assigned to this group appear together in monthly summaries.' }}
+                </p>
+              </div>
+              <div class="billing-group-controls">
+                <div>
+                  <label class="form-label small mb-1" [for]="group.id + '-allocation'">
+                    Allocation method for {{ group.label || 'this group' }}
+                  </label>
+                  <select
+                    class="form-control form-control-caret"
+                    [id]="group.id + '-allocation'"
+                    [ngModel]="group.allocation"
+                    (ngModelChange)="updateGroupAllocation(group.id, $event)"
+                    [ngModelOptions]="{ standalone: true }"
+                  >
+                    <option value="equal">Split equally</option>
+                    <option value="manual">Enter each flat’s amount</option>
+                    <option value="fixed">Fixed amount per flat</option>
+                    <option value="usage">Split by usage</option>
+                  </select>
                 </div>
-                <label class="form-label small mb-1" [for]="currentApartment.id + '-' + category.id + '-group'">Group label (optional)</label>
-                <input class="form-control mb-2" [id]="currentApartment.id + '-' + category.id + '-group'"
-                  [ngModel]="category.groupLabel"
-                  (ngModelChange)="updateCategoryGroup(category.id, $event)"
-                  [ngModelOptions]="{standalone: true}" placeholder="For example, Water">
-                <label class="form-label small mb-1" [for]="currentApartment.id + '-' + category.id + '-allocation'">Allocation method</label>
-                <select class="form-control form-control-caret" [id]="currentApartment.id + '-' + category.id + '-allocation'"
-                  [ngModel]="category.allocation"
-                  (ngModelChange)="updateAllocation(category.id, $event)"
-                  [ngModelOptions]="{standalone: true}">
-                  <option value="equal">Split equally</option>
-                  <option value="manual">Enter each flat’s amount</option>
-                  <option value="fixed">Fixed amount per flat</option>
-                  <option value="usage">Split by usage</option>
-                </select>
-                @if (category.allocation === 'fixed') {
-                  <label class="form-label small mt-2 mb-1" [for]="currentApartment.id + '-' + category.id + '-fixed'">Amount per flat (₹)</label>
-                  <input class="form-control" type="number" min="0" step="0.01"
-                    [id]="currentApartment.id + '-' + category.id + '-fixed'"
-                    [ngModel]="moneyInput(category.fixedAmountCents)"
-                    (ngModelChange)="updateFixedAmount(category.id, $event)"
-                    [ngModelOptions]="{standalone: true}">
-                }
-                @if (category.allocation === 'usage') {
-                  <label class="form-label small mt-2 mb-1" [for]="currentApartment.id + '-' + category.id + '-unit'">Usage unit label</label>
-                  <input class="form-control" [id]="currentApartment.id + '-' + category.id + '-unit'"
-                    [ngModel]="category.usageUnit"
-                    (ngModelChange)="updateUsageUnit(category.id, $event)"
-                    [ngModelOptions]="{standalone: true}">
-                }
+                <button
+                  class="btn btn-outline theme-secondary btn-sm"
+                  type="button"
+                  (click)="addCategory(group.id)"
+                >
+                  <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                  Add expense
+                </button>
               </div>
             </div>
-          }
-        </div>
+
+            <div class="row g-2 md:g-3">
+              @for (category of categoriesForGroup(group.id); track category.id) {
+                <div class="col-12 lg:col-6">
+                  <div class="category-card">
+                    <div class="d-flex align-items-end gap-2 mb-2">
+                      <div class="flex-grow-1">
+                        <label class="form-label small mb-1" [for]="currentApartment.id + '-' + category.id + '-label'">Expense label</label>
+                        <input class="form-control" [id]="currentApartment.id + '-' + category.id + '-label'"
+                          [ngModel]="category.label"
+                          (ngModelChange)="updateCategoryLabel(category.id, $event)"
+                          [ngModelOptions]="{standalone: true}">
+                      </div>
+                      <button class="btn btn-outline theme-danger flex-shrink-0" type="button"
+                        (click)="removeCategory(category.id)" [attr.aria-label]="'Remove ' + category.label">
+                        <i class="bi bi-trash3" aria-hidden="true"></i>
+                        Remove
+                      </button>
+                    </div>
+                    <label class="form-label small mb-1" [for]="currentApartment.id + '-' + category.id + '-group'">Expense group</label>
+                    <select class="form-control form-control-caret mb-2" [id]="currentApartment.id + '-' + category.id + '-group'"
+                      [ngModel]="category.group"
+                      (ngModelChange)="updateCategoryGroup(category.id, $event)"
+                      [ngModelOptions]="{standalone: true}">
+                      @for (option of groups(); track option.id) {
+                        <option [value]="option.id">{{ option.label }}</option>
+                      }
+                    </select>
+                    @if (group.allocation === 'fixed') {
+                      <label class="form-label small mt-2 mb-1" [for]="currentApartment.id + '-' + category.id + '-fixed'">Amount per flat (₹)</label>
+                      <input class="form-control" type="number" min="0" step="0.01"
+                        [id]="currentApartment.id + '-' + category.id + '-fixed'"
+                        [ngModel]="moneyInput(category.fixedAmountCents)"
+                        (ngModelChange)="updateFixedAmount(category.id, $event)"
+                        [ngModelOptions]="{standalone: true}">
+                    }
+                    @if (group.allocation === 'usage') {
+                      <label class="form-label small mt-2 mb-1" [for]="currentApartment.id + '-' + category.id + '-unit'">Usage unit label</label>
+                      <input class="form-control" [id]="currentApartment.id + '-' + category.id + '-unit'"
+                        [ngModel]="category.usageUnit"
+                        (ngModelChange)="updateUsageUnit(category.id, $event)"
+                        [ngModelOptions]="{standalone: true}">
+                    }
+                  </div>
+                </div>
+              } @empty {
+                <p class="small fg-secondary mb-0">No expenses in this group yet.</p>
+              }
+            </div>
+          </section>
+        }
 
         <div class="billing-actions">
-          <button class="btn btn-outline theme-secondary" type="button" (click)="addCategory()">
-            <i class="bi bi-plus-lg" aria-hidden="true"></i>
-            Add expense label
-          </button>
           <button class="btn btn-solid theme-primary primary-submit" type="button" (click)="saveCategories()" [disabled]="saving()">
             <i class="bi bi-check2-circle" aria-hidden="true"></i>
             {{ saving() ? 'Saving…' : 'Save billing setup' }}

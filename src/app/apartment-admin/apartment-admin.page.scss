@@ -38,9 +38,9 @@
 }
 
 .brand-link {
-  gap: 0.6rem;
+  gap: 0.65rem;
   color: #173c31;
-  font-size: 1.15rem;
+  font-size: 1.25rem;
   font-weight: 750;
   letter-spacing: -0.06em;
   text-decoration: none;
@@ -59,9 +59,11 @@
 }
 
 .brand-mark {
-  width: 2.2rem;
+  width: 2.35rem;
+  border-radius: 0.8rem;
   color: #fff;
   background: #1f6f5c;
+  font-size: 1.08rem;
 }
 
 .back-link {
@@ -265,6 +267,48 @@
   font-size: 0.95rem;
 }
 
+.billing-group {
+  margin-top: 1rem;
+  padding: 1rem;
+  border: 1px solid #e3ebe2;
+  border-radius: 0.9rem;
+  background: #f8faf7;
+}
+
+.billing-group-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.billing-group-identity {
+  min-width: 12rem;
+  flex: 1 1 auto;
+}
+
+.billing-group-controls {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.65rem;
+}
+
+.billing-group-controls > div {
+  min-width: 13rem;
+}
+
+.billing-group-heading h3 {
+  margin: 0 0 0.2rem;
+  color: #293d32;
+  font-size: 0.98rem;
+  font-weight: 700;
+}
+
+.billing-group-heading .btn {
+  flex: 0 0 auto;
+}
+
 .category-card {
   height: 100%;
   padding: 0.9rem;
@@ -326,6 +370,29 @@
 
   .editor-card > .card-body {
     padding: 0.9rem;
+  }
+
+  .billing-group {
+    padding: 0.75rem;
+  }
+
+  .billing-group-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .billing-group-controls {
+    width: 100%;
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .billing-group-controls > div {
+    min-width: 0;
+  }
+
+  .billing-group-controls .btn {
+    align-self: flex-start;
   }
 
   .house-builder {

@@ -1,20 +1,57 @@
 import { Injectable } from '@angular/core';
 import { firebaseApp } from './firebase';
 import {
-  AllocationMethod,
   Apartment,
   ChargeCategory,
   DEFAULT_CATEGORIES,
+  DEFAULT_EXPENSE_GROUPS,
+  ExpenseGroup,
   House,
+  isExpenseGroup,
   MonthlyBill,
 } from '../models/models';
 import { currentMonthId, isValidMonthId } from './month-utils';
 
-function isAllocationMethod(value: unknown): value is AllocationMethod {
-  return value === 'equal' || value === 'manual' || value === 'fixed' || value === 'usage';
+function legacyExpenseGroupId(
+  value: unknown,
+  categoryId: string,
+  label: string,
+  groups: ExpenseGroup[],
+): string {
+  const legacyGroup = typeof value === 'string' ? value.trim().toLocaleLowerCase() : '';
+  const matchingGroup = groups.find(
+    (group) => group.id === value || group.label.trim().toLocaleLowerCase() === legacyGroup,
+  );
+  if (matchingGroup) {
+    return matchingGroup.id;
+  }
+  if (legacyGroup === 'water' || categoryId === 'manjeera-water' || categoryId === 'tankers') {
+    return 'water';
+  }
+  if (
+    legacyGroup === 'others'
+    || legacyGroup === 'other'
+    || categoryId === 'other'
+    || label.trim().toLocaleLowerCase() === 'other charges'
+  ) {
+    return 'others';
+  }
+  return 'common';
 }
 
 export function normalizeApartment(id: string, data: Record<string, unknown>): Apartment {
+  const storedGroups = Array.isArray(data['groups']) ? data['groups'] : [];
+  const groups = DEFAULT_EXPENSE_GROUPS.map((defaultGroup) => {
+    const stored = storedGroups.find(
+      (value) => isExpenseGroup(value) && value.id === defaultGroup.id,
+    );
+    return isExpenseGroup(stored) ? { ...defaultGroup, ...stored } : { ...defaultGroup };
+  });
+  for (const value of storedGroups) {
+    if (isExpenseGroup(value) && !groups.some((group) => group.id === value.id)) {
+      groups.push({ ...value });
+    }
+  }
   const houses: House[] = Array.isArray(data['houses'])
     ? data['houses'].flatMap((value, index) => {
         if (typeof value === 'string') {
@@ -36,21 +73,21 @@ export function normalizeApartment(id: string, data: Record<string, unknown>): A
           return [];
         }
         const category = value as Record<string, unknown>;
-        const allocation = category['allocation'];
         if (
           typeof category['id'] !== 'string'
           || typeof category['label'] !== 'string'
-          || !isAllocationMethod(allocation)
         ) {
           return [];
         }
         return [{
           id: category['id'],
           label: category['label'],
-          groupLabel: typeof category['groupLabel'] === 'string'
-            ? category['groupLabel']
-            : category['id'] === 'manjeera-water' || category['id'] === 'tankers' ? 'Water' : '',
-          allocation,
+          group: legacyExpenseGroupId(
+            category['group'] ?? category['groupLabel'],
+            category['id'],
+            category['label'],
+            groups,
+          ),
           fixedAmountCents: Number.isSafeInteger(category['fixedAmountCents'])
             ? Number(category['fixedAmountCents'])
             : 0,
@@ -58,6 +95,13 @@ export function normalizeApartment(id: string, data: Record<string, unknown>): A
         }];
       })
     : [];
+  const categoriesById = new Map<string, ChargeCategory>();
+  for (const category of categories) {
+    if (!categoriesById.has(category.id)) {
+      categoriesById.set(category.id, category);
+    }
+  }
+  const normalizedCategories = Array.from(categoriesById.values());
   const version = data['editorTokenVersion'];
 
   return {
@@ -67,8 +111,9 @@ export function normalizeApartment(id: string, data: Record<string, unknown>): A
     location: typeof data['location'] === 'string' ? data['location'] : '',
     startMonth: isValidMonthId(data['startMonth']) ? data['startMonth'] : '',
     houses,
+    groups,
     categories: Array.isArray(data['categories'])
-      ? categories
+      ? normalizedCategories
       : DEFAULT_CATEGORIES.map((category) => ({ ...category })),
     editorTokenVersion: Number.isSafeInteger(version) && Number(version) >= 0 ? Number(version) : 0,
   };
@@ -158,6 +203,7 @@ export class DataService {
         location: input.location.trim(),
         startMonth: input.startMonth,
         houses,
+        groups: DEFAULT_EXPENSE_GROUPS,
         categories: DEFAULT_CATEGORIES,
         editorTokenVersion,
       });
@@ -170,10 +216,14 @@ export class DataService {
     return { apartmentId: apartmentRef.id, editorToken };
   }
 
-  async updateCategories(apartmentId: string, categories: ChargeCategory[]): Promise<void> {
+  async updateCategories(
+    apartmentId: string,
+    groups: ExpenseGroup[],
+    categories: ChargeCategory[],
+  ): Promise<void> {
     const { firestore, db } = await this.firestore();
     const { doc, updateDoc } = firestore;
-    await updateDoc(doc(db, 'apartments', apartmentId), { categories });
+    await updateDoc(doc(db, 'apartments', apartmentId), { groups, categories });
   }
 
   async updateApartment(

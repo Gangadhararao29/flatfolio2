@@ -37,4 +37,16 @@ describe('recent apartments', () => {
       { id: 'one', name: 'Apartment One' },
     ]);
   });
+
+  it('removes a deleted apartment from recent visits', () => {
+    const recentApartments = new RecentApartmentsService();
+    recentApartments.recordVisit({ id: 'deleted', name: 'Deleted apartment' });
+    recentApartments.recordVisit({ id: 'kept', name: 'Kept apartment' });
+
+    recentApartments.removeVisit('deleted');
+
+    expect(recentApartments.items()).toEqual([
+      { id: 'kept', name: 'Kept apartment' },
+    ]);
+  });
 });

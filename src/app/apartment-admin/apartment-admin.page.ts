@@ -1,7 +1,15 @@
 import { Component, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Apartment, ChargeCategory, House } from '../models/models';
+import {
+  AllocationMethod,
+  Apartment,
+  ChargeCategory,
+  ExpenseGroup,
+  DEFAULT_EXPENSE_GROUPS,
+  House,
+  isExpenseGroup,
+} from '../models/models';
 import { DataService } from '../services/data.service';
 import { currentMonthId, isValidMonthId } from '../services/month-utils';
 import { ToastComponent } from '../toast/toast.component';
@@ -60,7 +68,9 @@ export function generateHouseNumbersForFloors(
   styleUrl: './apartment-admin.page.scss',
 })
 export class ApartmentAdminPage implements OnInit {
+  protected readonly defaultGroups = DEFAULT_EXPENSE_GROUPS;
   protected readonly apartment = signal<Apartment | null>(null);
+  protected readonly groups = signal<ExpenseGroup[]>([]);
   protected readonly categories = signal<ChargeCategory[]>([]);
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
@@ -227,15 +237,31 @@ export class ApartmentAdminPage implements OnInit {
 
   protected async saveCategories(): Promise<void> {
     const apartment = this.apartment();
+    const groups = this.groups();
     const categories = this.categories();
     if (!apartment) {
+      return;
+    }
+    if (groups.some((group) => !isExpenseGroup(group) || !group.label.trim())) {
+      this.error.set('Each expense group needs a name and allocation method.');
+      return;
+    }
+    if (new Set(groups.map((group) => group.label.trim().toLocaleLowerCase())).size !== groups.length) {
+      this.error.set('Expense group names must be unique.');
       return;
     }
     if (categories.some((category) => !category.label.trim())) {
       this.error.set('Each expense label needs a name.');
       return;
     }
-    if (categories.some((category) => category.allocation === 'fixed' && category.fixedAmountCents < 0)) {
+    if (categories.some((category) => !groups.some((group) => group.id === category.group))) {
+      this.error.set('Choose a group for every expense label.');
+      return;
+    }
+    if (categories.some((category) => (
+      groups.find((group) => group.id === category.group)?.allocation === 'fixed'
+      && category.fixedAmountCents < 0
+    ))) {
       this.error.set('Fixed category amounts cannot be negative.');
       return;
     }
@@ -244,13 +270,15 @@ export class ApartmentAdminPage implements OnInit {
     this.error.set('');
     this.notice.set('');
     try {
+      const savedGroups = groups.map((group) => ({ ...group, label: group.label.trim() }));
       const savedCategories = categories.map((category) => ({
         ...category,
         label: category.label.trim(),
-        groupLabel: category.groupLabel.trim(),
       }));
-      await this.data.updateCategories(apartment.id, savedCategories);
+      await this.data.updateCategories(apartment.id, savedGroups, savedCategories);
+      this.groups.set(savedGroups);
       this.categories.set(savedCategories);
+      this.apartment.set({ ...apartment, groups: savedGroups, categories: savedCategories });
       this.notice.set(`Billing setup saved for ${apartment.name}.`);
     } catch (error) {
       this.showError('Could not save billing setup.', error);
@@ -263,30 +291,52 @@ export class ApartmentAdminPage implements OnInit {
     this.updateCategory(categoryId, (category) => ({ ...category, label }));
   }
 
-  protected updateCategoryGroup(categoryId: string, groupLabel: string): void {
-    this.updateCategory(categoryId, (category) => ({ ...category, groupLabel }));
+  protected categoriesForGroup(groupId: string): ChargeCategory[] {
+    return this.categories().filter((category) => category.group === groupId);
   }
 
-  protected addCategory(): void {
+  protected updateGroupLabel(groupId: string, label: string): void {
+    this.groups.update((groups) => groups.map(
+      (group) => group.id === groupId ? { ...group, label } : group,
+    ));
+  }
+
+  protected updateGroupAllocation(groupId: string, allocation: AllocationMethod): void {
+    this.groups.update((groups) => groups.map(
+      (group) => group.id === groupId ? { ...group, allocation } : group,
+    ));
+  }
+
+  protected addGroup(): void {
+    this.groups.update((groups) => [
+      ...groups,
+      { id: crypto.randomUUID(), label: '', allocation: 'equal' },
+    ]);
+  }
+
+  protected isDefaultGroup(groupId: string): boolean {
+    return this.defaultGroups.some((group) => group.id === groupId);
+  }
+
+  protected addCategory(groupId: string): void {
     this.categories.update((categories) => [
       ...categories,
       {
         id: crypto.randomUUID(),
         label: '',
-        groupLabel: '',
-        allocation: 'equal',
+        group: groupId,
         fixedAmountCents: 0,
         usageUnit: '',
       },
     ]);
   }
 
-  protected removeCategory(categoryId: string): void {
-    this.categories.update((categories) => categories.filter((category) => category.id !== categoryId));
+  protected updateCategoryGroup(categoryId: string, groupId: string): void {
+    this.updateCategory(categoryId, (category) => ({ ...category, group: groupId }));
   }
 
-  protected updateAllocation(categoryId: string, allocation: ChargeCategory['allocation']): void {
-    this.updateCategory(categoryId, (category) => ({ ...category, allocation }));
+  protected removeCategory(categoryId: string): void {
+    this.categories.update((categories) => categories.filter((category) => category.id !== categoryId));
   }
 
   protected updateFixedAmount(categoryId: string, amount: string): void {
@@ -356,6 +406,7 @@ export class ApartmentAdminPage implements OnInit {
         .sort()[0] ?? this.maxStartMonth;
       const startMonth = apartment.startMonth || legacyStartMonth;
       this.apartment.set({ ...apartment, startMonth });
+      this.groups.set(apartment.groups.map((group) => ({ ...group })));
       this.categories.set(apartment.categories.map((category) => ({ ...category })));
       this.name = apartment.name;
       this.location = apartment.location;

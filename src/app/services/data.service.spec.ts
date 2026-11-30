@@ -25,14 +25,41 @@ describe('apartment data normalization', () => {
     expect(apartment.categories).toEqual([]);
   });
 
-  it('adds water grouping to legacy water categories', () => {
+
+  it('maps legacy categories to groups and applies each group default allocation', () => {
     const apartment = normalizeApartment('legacy-water', {
       categories: [
         { id: 'manjeera-water', label: 'Manjeera', allocation: 'usage' },
         { id: 'tankers', label: 'Tankers', allocation: 'equal' },
+        { id: 'other', label: 'Other charges', allocation: 'manual' },
+        { id: 'electricity', label: 'Electricity', allocation: 'equal', groupLabel: 'Utilities' },
       ],
     });
 
-    expect(apartment.categories.map((category) => category.groupLabel)).toEqual(['Water', 'Water']);
+    expect(apartment.categories.map((category) => category.group)).toEqual([
+      'water',
+      'water',
+      'others',
+      'common',
+    ]);
+    expect(apartment.groups.map((group) => group.allocation)).toEqual(['equal', 'usage', 'manual']);
+    expect(apartment.categories.every((category) => !('allocation' in category))).toBe(true);
+  });
+
+  it('preserves valid saved expense groups and their shared allocation methods', () => {
+    const apartment = normalizeApartment('grouped-id', {
+      groups: [
+        { id: 'water', label: 'Water', allocation: 'equal' },
+        { id: 'repairs', label: 'Repairs', allocation: 'fixed' },
+      ],
+      categories: [
+        { id: 'water-fee', label: 'Water fee', group: 'water', allocation: 'usage' },
+        { id: 'repair', label: 'Repair', group: 'repairs', allocation: 'manual' },
+      ],
+    });
+
+    expect(apartment.categories.map((category) => category.group)).toEqual(['water', 'repairs']);
+    expect(apartment.groups.find((group) => group.id === 'water')?.allocation).toBe('equal');
+    expect(apartment.groups.find((group) => group.id === 'repairs')?.allocation).toBe('fixed');
   });
 });

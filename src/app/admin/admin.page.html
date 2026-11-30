@@ -7,7 +7,12 @@
       </a>
       <div class="header-actions">
         @if (!user()) {
-          <a class="card-action home-link" routerLink="/" aria-label="Go to home" title="Go to home">
+          <a
+            class="card-action home-link"
+            routerLink="/"
+            aria-label="Go to home"
+            title="Go to home"
+          >
             <i class="bi bi-house-door" aria-hidden="true"></i>
             <span>Home</span>
           </a>
@@ -42,7 +47,8 @@
             </div>
           </div>
           <p class="login-description">
-            Sign in to manage buildings, review access codes, and keep apartment information up to date.
+            Sign in to manage buildings, review access codes, and keep apartment information up to
+            date.
           </p>
           <button class="google-button" type="button" (click)="signIn()">
             <i class="bi bi-google" aria-hidden="true"></i>
@@ -51,7 +57,11 @@
           </button>
           <p class="login-note">
             <i class="bi bi-info-circle" aria-hidden="true"></i>
-            Restricted to the authorized app administrator.
+            <span>
+              Restricted to the authorized app administrator. <br />
+              Please reach out to <a href="mailto:gangadhararao29@gmail.com">admin</a> for
+              assistance.
+            </span>
           </p>
         </section>
       </main>
@@ -70,11 +80,7 @@
           <label class="search-field">
             <i class="bi bi-search" aria-hidden="true"></i>
             <span class="visually-hidden">Search apartments</span>
-            <input
-              type="search"
-              placeholder="Search apartments"
-              [(ngModel)]="searchTerm"
-            />
+            <input type="search" placeholder="Search apartments" [(ngModel)]="searchTerm" />
           </label>
           <a class="create-button" routerLink="/admin/apartments/new">
             <i class="bi bi-plus-lg" aria-hidden="true"></i>
@@ -111,13 +117,17 @@
               <article class="apartment-card">
                 <div class="apartment-card-header">
                   <div class="apartment-heading">
-                    <span class="apartment-icon"><i class="bi bi-building" aria-hidden="true"></i></span>
+                    <span class="apartment-icon"
+                      ><i class="bi bi-building" aria-hidden="true"></i
+                    ></span>
                     <div class="apartment-title">
                       <div class="apartment-title-row">
                         <h2>{{ apartment.name }}</h2>
                         <span class="flat-count">{{ apartment.houses.length }} flats</span>
                       </div>
-                      <p><i class="bi bi-geo-alt" aria-hidden="true"></i>{{ apartment.location }}</p>
+                      <p>
+                        <i class="bi bi-geo-alt" aria-hidden="true"></i>{{ apartment.location }}
+                      </p>
                     </div>
                   </div>
                   <div class="apartment-actions">
@@ -132,7 +142,10 @@
                   </div>
                 </div>
 
-                <section class="access-panel" [attr.aria-label]="'Editor access for ' + apartment.name">
+                <section
+                  class="access-panel"
+                  [attr.aria-label]="'Editor access for ' + apartment.name"
+                >
                   <div class="access-heading">
                     <span><i class="bi bi-key" aria-hidden="true"></i> Editor access code</span>
                   </div>
@@ -146,11 +159,18 @@
                           class="code-icon-button"
                           type="button"
                           (click)="toggleCodeVisibility(apartment.id)"
-                          [attr.aria-label]="tokenVisible(apartment.id) ? 'Hide access code' : 'View access code'"
-                          [attr.title]="tokenVisible(apartment.id) ? 'Hide access code' : 'View access code'"
+                          [attr.aria-label]="
+                            tokenVisible(apartment.id) ? 'Hide access code' : 'View access code'
+                          "
+                          [attr.title]="
+                            tokenVisible(apartment.id) ? 'Hide access code' : 'View access code'
+                          "
                           [attr.aria-pressed]="tokenVisible(apartment.id)"
                         >
-                          <i [class]="tokenVisible(apartment.id) ? 'bi bi-eye-slash' : 'bi bi-eye'" aria-hidden="true"></i>
+                          <i
+                            [class]="tokenVisible(apartment.id) ? 'bi bi-eye-slash' : 'bi bi-eye'"
+                            aria-hidden="true"
+                          ></i>
                         </button>
                         <button
                           class="code-icon-button"
@@ -159,7 +179,7 @@
                           aria-label="Copy access code"
                           title="Copy access code"
                         >
-                          <i class="bi bi-clipboard" aria-hidden="true"></i>
+                          <i class="bi bi-copy" aria-hidden="true"></i>
                         </button>
                       </div>
                     </div>

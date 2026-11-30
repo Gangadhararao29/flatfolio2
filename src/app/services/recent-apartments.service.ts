@@ -34,6 +34,18 @@ export class RecentApartmentsService {
     this.storageError.set('');
   }
 
+  removeVisit(apartmentId: string): void {
+    const updatedItems = this.itemsSignal().filter((item) => item.id !== apartmentId);
+    try {
+      localStorage.setItem(this.storageKey, JSON.stringify(updatedItems));
+      this.itemsSignal.set(updatedItems);
+      this.storageError.set('');
+    } catch (error) {
+      console.error('Could not remove the apartment from recent visits.', error);
+      this.storageError.set('Could not update the recent apartments list on this device.');
+    }
+  }
+
   private readFromStorage(): RecentlyViewedApartment[] {
     try {
       const savedItems = localStorage.getItem(this.storageKey);
