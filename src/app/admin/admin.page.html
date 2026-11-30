@@ -1,110 +1,169 @@
-<div class="container py-3">
-  <header class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <a class="text-decoration-none fw-bold text-xl fg-primary" routerLink="/">Flatfolio</a>
-    @if (user(); as currentUser) {
-      <div class="d-flex align-items-center gap-3">
-        <span class="small fg-secondary">{{ currentUser.email }}</span>
-        <button class="btn btn-outline theme-secondary btn-sm" type="button" (click)="signOut()">Sign out</button>
-      </div>
+<div class="admin-page">
+  <div class="container admin-container">
+    <header class="admin-header">
+      <a class="brand-link" routerLink="/" aria-label="Flatfolio home">
+        <span class="brand-mark"><i class="bi bi-buildings" aria-hidden="true"></i></span>
+        <span>flatfolio</span>
+      </a>
+      @if (user(); as currentUser) {
+        <div class="admin-user">
+          <span class="admin-avatar"><i class="bi bi-person-fill" aria-hidden="true"></i></span>
+          <span class="admin-user-email">{{ currentUser.email }}</span>
+          <button class="signout-button" type="button" (click)="signOut()">
+            <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
+            <span>Sign out</span>
+          </button>
+        </div>
+      }
+    </header>
+
+    @if (error()) {
+      <app-toast [message]="error()" kind="error" (dismissed)="clearError()"></app-toast>
+    } @else if (notice()) {
+      <app-toast [message]="notice()" kind="success" (dismissed)="clearNotice()"></app-toast>
     }
-  </header>
 
-  @if (error()) {
-    <app-toast [message]="error()" kind="error" (dismissed)="clearError()"></app-toast>
-  } @else if (notice()) {
-    <app-toast [message]="notice()" kind="success" (dismissed)="clearNotice()"></app-toast>
-  }
-
-  @if (!user()) {
-    <div class="row">
-      <div class="col-12 md:col-8 lg:col-6 mx-auto">
-        <section class="card surface-card rounded-4 shadow-sm">
-          <div class="card-body p-3 md:p-4 text-center">
-            <p class="text-uppercase small fw-semibold fg-secondary mb-1">App administrator login</p>
-            <h1 class="text-2xl fw-semibold mb-2">Manage your apartments</h1>
-            <p class="fg-secondary mb-3">This login is only for the Flatfolio app administrator. Apartment administrators and residents should use their apartment’s link.</p>
-            <div class="d-flex justify-content-center">
-              <button class="btn btn-solid theme-primary" type="button" (click)="signIn()">Continue with Google</button>
+    @if (!user()) {
+      <main class="login-layout">
+        <section class="login-card" aria-labelledby="login-title">
+          <div class="login-heading">
+            <span class="login-icon"><i class="bi bi-shield-lock" aria-hidden="true"></i></span>
+            <div class="login-heading-copy">
+              <p class="eyebrow">APP ADMINISTRATION</p>
+              <h1 id="login-title">Manage your apartments.</h1>
             </div>
           </div>
-        </section>
-      </div>
-    </div>
-  } @else {
-    <section class="mb-3">
-      <p class="text-uppercase small fw-semibold fg-secondary mb-1">Administration</p>
-      <h1 class="text-2xl fw-semibold mb-0">Your apartments</h1>
-    </section>
-
-    <div class="d-flex flex-column md:flex-row gap-2 mb-3">
-      <div class="flex-grow-1">
-        <label class="visually-hidden" for="apartment-search">Search apartments</label>
-        <input id="apartment-search" class="form-control" type="search" placeholder="Search apartments"
-          [(ngModel)]="searchTerm">
-      </div>
-      <a class="btn btn-solid theme-primary text-nowrap" routerLink="/admin/apartments/new">Add new</a>
-    </div>
-
-    @if (loading()) {
-      <p class="fg-secondary">Loading apartments…</p>
-    } @else if (filteredApartments().length === 0) {
-      <section class="card surface-card rounded-4">
-        <div class="card-body p-3">
-          <p class="fg-secondary mb-0">
-            {{ searchTerm.trim() ? 'No apartments match your search.' : 'No apartments yet. Add one to get started.' }}
+          <p class="login-description">
+            Sign in to manage buildings, review access codes, and keep apartment information up to date.
           </p>
-        </div>
-      </section>
+          <button class="google-button" type="button" (click)="signIn()">
+            <i class="bi bi-google" aria-hidden="true"></i>
+            <span>Continue with Google</span>
+            <i class="bi bi-arrow-right" aria-hidden="true"></i>
+          </button>
+          <p class="login-note">
+            <i class="bi bi-info-circle" aria-hidden="true"></i>
+            Restricted to the authorized app administrator.
+          </p>
+        </section>
+      </main>
     } @else {
-      <div class="d-grid gap-2 md:gap-3">
-        @for (apartment of filteredApartments(); track apartment.id) {
-          <article class="card surface-card rounded-4 shadow-sm">
-            <div class="card-body p-3 md:p-4">
-              <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
-                <div class="flex-grow-1">
-                  <h2 class="text-lg fw-semibold mb-1">{{ apartment.name }}</h2>
-                  <p class="small fg-secondary mb-0">{{ apartment.location }} · {{ apartment.houses.length }} flats</p>
-                </div>
-                <div class="d-flex gap-2 flex-shrink-0">
-                  <a class="btn btn-outline theme-secondary btn-sm"
-                    [routerLink]="['/admin/apartments', apartment.id]">Edit</a>
-                  <a class="btn btn-outline theme-secondary btn-sm" [routerLink]="['/', apartment.id]">Visit</a>
-                </div>
-              </div>
+      <main class="portfolio">
+        <section class="page-heading" aria-labelledby="portfolio-title">
+          <div>
+            <p class="eyebrow">ADMINISTRATION</p>
+            <h1 id="portfolio-title">Your apartments</h1>
+            <p class="page-description">Manage building details and editor access in one place.</p>
+          </div>
+          <span class="portfolio-icon"><i class="bi bi-buildings" aria-hidden="true"></i></span>
+        </section>
 
-              <div class="border-top border-subtle pt-2">
-                <p class="small fw-semibold mb-1">Access code</p>
-                @if (editorTokens().get(apartment.id); as code) {
-                  <div class="d-flex align-items-center gap-2">
-                    <code class="access-code-value flex-grow-1 font-monospace fg-body">
-                      {{ tokenVisible(apartment.id) ? code : maskedCode(code) }}
-                    </code>
-                    <div class="d-flex gap-2 flex-shrink-0">
-                      <button class="icon-button"
-                        type="button" (click)="toggleCodeVisibility(apartment.id)"
-                        [attr.aria-label]="tokenVisible(apartment.id) ? 'Hide access code' : 'View access code'"
-                        [attr.title]="tokenVisible(apartment.id) ? 'Hide access code' : 'View access code'"
-                        [attr.aria-pressed]="tokenVisible(apartment.id)">
-                        @if (tokenVisible(apartment.id)) {
-                          <i class="bi bi-eye-slash" aria-hidden="true"></i>
-                        } @else {
-                          <i class="bi bi-eye" aria-hidden="true"></i>
-                        }
-                      </button>
-                      <button class="icon-button"
-                        type="button" (click)="copyCode(apartment.id)" aria-label="Copy access code" title="Copy access code">
-                        <i class="bi bi-clipboard" aria-hidden="true"></i>
-                      </button>
+        <div class="admin-toolbar">
+          <label class="search-field">
+            <i class="bi bi-search" aria-hidden="true"></i>
+            <span class="visually-hidden">Search apartments</span>
+            <input
+              type="search"
+              placeholder="Search apartments"
+              [(ngModel)]="searchTerm"
+            />
+          </label>
+          <a class="create-button" routerLink="/admin/apartments/new">
+            <i class="bi bi-plus-lg" aria-hidden="true"></i>
+            Add apartment
+          </a>
+        </div>
+
+        @if (loading()) {
+          <p class="loading-state" role="status">
+            <span class="loading-spinner" aria-hidden="true"></span>
+            Loading apartments…
+          </p>
+        } @else if (filteredApartments().length === 0) {
+          <section class="empty-state">
+            <span class="empty-icon"><i class="bi bi-buildings" aria-hidden="true"></i></span>
+            <h2>{{ searchTerm.trim() ? 'No matching apartments' : 'No apartments yet' }}</h2>
+            <p>
+              {{
+                searchTerm.trim()
+                  ? 'Try another name, location, or apartment ID.'
+                  : 'Add your first apartment to start organizing its bills.'
+              }}
+            </p>
+            @if (!searchTerm.trim()) {
+              <a class="create-button" routerLink="/admin/apartments/new">
+                <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                Add your first apartment
+              </a>
+            }
+          </section>
+        } @else {
+          <div class="apartment-list">
+            @for (apartment of filteredApartments(); track apartment.id) {
+              <article class="apartment-card">
+                <div class="apartment-card-header">
+                  <div class="apartment-heading">
+                    <span class="apartment-icon"><i class="bi bi-building" aria-hidden="true"></i></span>
+                    <div class="apartment-title">
+                      <div class="apartment-title-row">
+                        <h2>{{ apartment.name }}</h2>
+                        <span class="flat-count">{{ apartment.houses.length }} flats</span>
+                      </div>
+                      <p><i class="bi bi-geo-alt" aria-hidden="true"></i>{{ apartment.location }}</p>
                     </div>
                   </div>
-                } @else {
-                  <p class="small fg-secondary mb-0">No active code found. Edit this apartment to issue a new one.</p>
-                }
-              </div>
-            </div>
-          </article>
+                  <div class="apartment-actions">
+                    <a class="card-action" [routerLink]="['/admin/apartments', apartment.id]">
+                      <i class="bi bi-pencil-square" aria-hidden="true"></i>
+                      Edit
+                    </a>
+                    <a class="card-action" [routerLink]="['/', apartment.id]">
+                      <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
+                      Visit
+                    </a>
+                  </div>
+                </div>
+
+                <section class="access-panel" [attr.aria-label]="'Editor access for ' + apartment.name">
+                  <div class="access-heading">
+                    <span><i class="bi bi-key" aria-hidden="true"></i> Editor access code</span>
+                  </div>
+                  @if (editorTokens().get(apartment.id); as code) {
+                    <div class="code-row">
+                      <code class="access-code-value">
+                        {{ tokenVisible(apartment.id) ? code : maskedCode(code) }}
+                      </code>
+                      <div class="code-actions">
+                        <button
+                          class="code-icon-button"
+                          type="button"
+                          (click)="toggleCodeVisibility(apartment.id)"
+                          [attr.aria-label]="tokenVisible(apartment.id) ? 'Hide access code' : 'View access code'"
+                          [attr.title]="tokenVisible(apartment.id) ? 'Hide access code' : 'View access code'"
+                          [attr.aria-pressed]="tokenVisible(apartment.id)"
+                        >
+                          <i [class]="tokenVisible(apartment.id) ? 'bi bi-eye-slash' : 'bi bi-eye'" aria-hidden="true"></i>
+                        </button>
+                        <button
+                          class="code-icon-button"
+                          type="button"
+                          (click)="copyCode(apartment.id)"
+                          aria-label="Copy access code"
+                          title="Copy access code"
+                        >
+                          <i class="bi bi-clipboard" aria-hidden="true"></i>
+                        </button>
+                      </div>
+                    </div>
+                  } @else {
+                    <p class="no-code">No active code. Edit this apartment to issue one.</p>
+                  }
+                </section>
+              </article>
+            }
+          </div>
         }
-      </div>
+      </main>
     }
-  }
+  </div>
 </div>

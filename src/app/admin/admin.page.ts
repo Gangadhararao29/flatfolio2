@@ -14,6 +14,7 @@ const auth = getAuth(firebaseApp);
   selector: 'app-admin-page',
   imports: [FormsModule, RouterLink, ToastComponent],
   templateUrl: './admin.page.html',
+  styleUrl: './admin.page.scss',
 })
 export class AdminPage implements OnInit, OnDestroy {
   protected readonly user = signal<User | null>(null);

@@ -1,0 +1,551 @@
+:host {
+  display: block;
+}
+
+.admin-page {
+  min-height: 100vh;
+  color: #1d2925;
+  background: #f6f7f3;
+}
+
+.admin-container {
+  max-width: 1080px;
+}
+
+.admin-header,
+.brand-link,
+.admin-user,
+.admin-avatar,
+.signout-button,
+.apartment-heading,
+.apartment-title-row,
+.apartment-actions,
+.card-action,
+.access-heading,
+.code-row,
+.code-actions {
+  display: flex;
+  align-items: center;
+}
+
+.admin-header {
+  min-height: 72px;
+  justify-content: space-between;
+  border-bottom: 1px solid rgba(29, 41, 37, 0.1);
+}
+
+.brand-link {
+  gap: 0.65rem;
+  color: #173c31;
+  font-size: 1.2rem;
+  font-weight: 750;
+  letter-spacing: -0.06em;
+  text-decoration: none;
+}
+
+.brand-mark,
+.admin-avatar,
+.login-icon,
+.portfolio-icon,
+.apartment-icon,
+.empty-icon {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+}
+
+.brand-mark {
+  width: 2.25rem;
+  aspect-ratio: 1;
+  border-radius: 0.75rem;
+  color: #fff;
+  background: #1f6f5c;
+  font-size: 1rem;
+}
+
+.admin-user {
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.admin-avatar {
+  width: 2rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  color: #1f6f5c;
+  background: #e5f0e8;
+}
+
+.admin-user-email {
+  overflow: hidden;
+  max-width: 15rem;
+  color: #68776e;
+  font-size: 0.82rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.signout-button,
+.card-action,
+.code-icon-button {
+  justify-content: center;
+  gap: 0.4rem;
+  border: 1px solid #dce5dc;
+  border-radius: 0.7rem;
+  color: #365747;
+  background: #fff;
+  font-size: 0.8rem;
+  font-weight: 650;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.signout-button {
+  padding: 0.5rem 0.7rem;
+}
+
+.signout-button:hover,
+.card-action:hover,
+.code-icon-button:hover {
+  border-color: #b7d0bc;
+  color: #1f6f5c;
+  background: #f2f7f2;
+}
+
+.login-layout {
+  display: grid;
+  min-height: min(680px, calc(100vh - 73px));
+  place-items: center;
+  padding: 2rem 0;
+}
+
+.login-heading {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.login-heading-copy {
+  min-width: 0;
+}
+
+.login-card {
+  width: min(100%, 440px);
+  padding: 2.25rem;
+  border: 1px solid #e6ebe4;
+  border-radius: 1.25rem;
+  background: #fff;
+  box-shadow: 0 18px 48px rgba(38, 67, 52, 0.08);
+}
+
+.login-icon,
+.portfolio-icon,
+.apartment-icon,
+.empty-icon {
+  width: 2.8rem;
+  aspect-ratio: 1;
+  border-radius: 0.85rem;
+  color: #1f6f5c;
+  background: #e8f1eb;
+  font-size: 1.15rem;
+}
+
+.eyebrow {
+  margin: 1.25rem 0 0.45rem;
+  color: #1f6f5c;
+  font-size: 0.68rem;
+  font-weight: 750;
+  letter-spacing: 0.11em;
+}
+
+.login-heading .eyebrow {
+  margin: 0 0 0.45rem;
+}
+
+.login-card h1,
+.page-heading h1 {
+  margin: 0;
+  color: #1d2925;
+  font-size: clamp(1.8rem, 5vw, 2.35rem);
+  font-weight: 700;
+  letter-spacing: -0.06em;
+  line-height: 1.12;
+}
+
+.login-description,
+.page-description {
+  margin: 0.75rem 0 1.25rem;
+  color: #68776e;
+  font-size: 0.95rem;
+  line-height: 1.65;
+}
+
+.google-button,
+.create-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  min-height: 2.9rem;
+  padding: 0.7rem 0.95rem;
+  border: 0;
+  border-radius: 0.75rem;
+  color: #fff;
+  background: #1f6f5c;
+  font-size: 0.88rem;
+  font-weight: 650;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.google-button:hover,
+.create-button:hover {
+  color: #fff;
+  background: #165646;
+}
+
+.login-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4rem;
+  margin: 1rem 0 0;
+  color: #7a877f;
+  font-size: 0.75rem;
+}
+
+.login-note i {
+  color: #1f6f5c;
+}
+
+.portfolio {
+  padding: 2.5rem 0 3rem;
+}
+
+.page-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.4rem;
+}
+
+.page-heading .eyebrow {
+  margin-top: 0;
+}
+
+.page-description {
+  margin: 0.45rem 0 0;
+}
+
+.portfolio-icon {
+  width: 3.2rem;
+  font-size: 1.3rem;
+}
+
+.admin-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.7rem;
+  margin-bottom: 1rem;
+}
+
+.search-field {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+  min-height: 2.9rem;
+  padding: 0 0.85rem;
+  border: 1px solid #e2e8e1;
+  border-radius: 0.75rem;
+  color: #859189;
+  background: #fff;
+}
+
+.search-field:focus-within {
+  border-color: #77aa8f;
+  box-shadow: 0 0 0 3px rgba(31, 111, 92, 0.1);
+}
+
+.search-field input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  color: #24382e;
+  background: transparent;
+  font: inherit;
+}
+
+.search-field input::placeholder {
+  color: #859189;
+}
+
+.apartment-list {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.apartment-card,
+.empty-state {
+  padding: 1.15rem;
+  border: 1px solid #e6ebe4;
+  border-radius: 1rem;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(38, 67, 52, 0.05);
+}
+
+.apartment-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.apartment-heading {
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.apartment-icon {
+  width: 2.6rem;
+  border-radius: 0.75rem;
+}
+
+.apartment-title {
+  min-width: 0;
+}
+
+.apartment-title-row {
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.apartment-title h2 {
+  overflow-wrap: anywhere;
+  margin: 0;
+  color: #293d32;
+  font-size: 1.08rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.flat-count {
+  padding: 0.18rem 0.45rem;
+  border-radius: 999px;
+  color: #587164;
+  background: #eef4ed;
+  font-size: 0.65rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.apartment-title p {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin: 0.3rem 0 0;
+  color: #77847c;
+  font-size: 0.8rem;
+}
+
+.apartment-actions {
+  gap: 0.45rem;
+  flex: 0 0 auto;
+}
+
+.card-action {
+  min-height: 2.2rem;
+  padding: 0.4rem 0.65rem;
+}
+
+.access-panel {
+  margin-top: 0.75rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid #e7eee6;
+  border-radius: 0.8rem;
+  background: #f8faf7;
+}
+
+.access-heading {
+  margin-bottom: 0.35rem;
+  color: #395747;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.access-heading i {
+  margin-right: 0.25rem;
+  color: #1f6f5c;
+}
+
+.code-row {
+  gap: 0.6rem;
+}
+
+.access-code-value {
+  display: block;
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid #e6ebe4;
+  border-radius: 0.6rem;
+  color: #41554a;
+  background: #fff;
+  font-size: 0.76rem;
+}
+
+.code-actions {
+  gap: 0.35rem;
+  flex: 0 0 auto;
+}
+
+.code-icon-button {
+  width: 2.2rem;
+  aspect-ratio: 1;
+  padding: 0;
+  font-size: 0.9rem;
+}
+
+.no-code {
+  margin: 0;
+  color: #7a877f;
+  font-size: 0.76rem;
+}
+
+.empty-state {
+  padding: 2.5rem 1.25rem;
+  text-align: center;
+}
+
+.empty-icon {
+  margin: 0 auto 0.9rem;
+}
+
+.empty-state h2 {
+  margin: 0;
+  color: #293d32;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.empty-state p {
+  margin: 0.45rem auto 1rem;
+  color: #77847c;
+  font-size: 0.86rem;
+}
+
+.loading-state {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: #68776e;
+}
+
+.loading-spinner {
+  width: 1rem;
+  aspect-ratio: 1;
+  border: 2px solid #dce9dd;
+  border-top-color: #1f6f5c;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+.signout-button:focus-visible,
+.google-button:focus-visible,
+.create-button:focus-visible,
+.card-action:focus-visible,
+.code-icon-button:focus-visible,
+.brand-link:focus-visible {
+  outline: 3px solid #6aa68a;
+  outline-offset: 3px;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (max-width: 640px) {
+  .admin-header {
+    min-height: 62px;
+  }
+
+  .admin-user {
+    gap: 0.4rem;
+  }
+
+  .admin-avatar {
+    display: none;
+  }
+
+  .admin-user-email {
+    max-width: 8rem;
+    font-size: 0.7rem;
+  }
+
+  .signout-button {
+    padding: 0.45rem 0.55rem;
+    font-size: 0.74rem;
+  }
+
+  .login-layout {
+    min-height: calc(100vh - 63px);
+    padding: 1.5rem 0;
+  }
+
+  .login-card {
+    padding: 1.4rem;
+  }
+
+  .portfolio {
+    padding: 1.6rem 0 2rem;
+  }
+
+  .page-heading {
+    margin-bottom: 1rem;
+  }
+
+  .portfolio-icon {
+    display: none;
+  }
+
+  .admin-toolbar {
+    grid-template-columns: 1fr;
+    gap: 0.55rem;
+    margin-bottom: 0.8rem;
+  }
+
+  .create-button {
+    width: 100%;
+  }
+
+  .apartment-card {
+    padding: 0.9rem;
+  }
+
+  .apartment-card-header {
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+
+  .apartment-actions {
+    width: 100%;
+  }
+
+  .card-action {
+    flex: 1;
+    min-height: 2.5rem;
+  }
+
+  .access-panel {
+    margin-top: 0.65rem;
+    padding: 0.6rem 0.65rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading-spinner {
+    animation: none;
+  }
+}
