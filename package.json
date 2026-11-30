@@ -1,6 +1,6 @@
 {
   "name": "flatfolio2",
-  "version": "0.0.0",
+  "version": "2026.11",
   "scripts": {
     "ng": "ng",
     "start": "ng serve",

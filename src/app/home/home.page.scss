@@ -234,6 +234,10 @@
   font-size: 0.72rem;
 }
 
+.preview-subtitle i {
+  color: #1f6f5c;
+}
+
 .calendar-icon,
 .total-icon,
 .expense-icon,
@@ -321,6 +325,47 @@
   font-weight: 650;
 }
 
+.preview-flat-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem;
+  margin-top: 0.35rem;
+  padding: 0.7rem 0.65rem;
+  border: 1px solid #dce9df;
+  border-radius: 0.7rem;
+  background: #f5faf6;
+}
+
+.preview-flat-row > span:first-child {
+  display: grid;
+  gap: 0.1rem;
+}
+
+.preview-flat-label {
+  color: #78867d;
+  font-size: 0.52rem;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+}
+
+.preview-flat-row strong,
+.preview-flat-total {
+  color: #293d32;
+  font-size: 0.72rem;
+}
+
+.preview-flat-total {
+  font-weight: 700;
+}
+
+.preview-paid {
+  color: #237359;
+  font-size: 0.65rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
 .features-section {
   padding: 4.25rem 0;
   border-top: 1px solid rgba(29, 41, 37, 0.1);
@@ -351,7 +396,7 @@
 
 .feature-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
 }
 
@@ -362,8 +407,16 @@
   background: rgba(255, 255, 255, 0.72);
 }
 
+.feature-header {
+  gap: 0.8rem;
+}
+
+.feature-copy {
+  min-width: 0;
+}
+
 .feature-number {
-  margin: 1.2rem 0 0.45rem;
+  margin: 0 0 0.35rem;
   color: #78867d;
   font-size: 0.63rem;
   font-weight: 750;
@@ -378,7 +431,7 @@
   letter-spacing: -0.025em;
 }
 
-.feature-card > p:last-child {
+.feature-description {
   margin: 0.5rem 0 0;
   color: #6c7a72;
   font-size: 0.88rem;
@@ -582,7 +635,7 @@
   }
 
   .feature-number {
-    margin: 0.8rem 0 0.35rem;
+    margin: 0 0 0.35rem;
   }
 
   .site-footer {

@@ -10,9 +10,10 @@ import {
 } from '../services/billing';
 import { DataService } from '../services/data.service';
 import { RecentApartmentsService } from '../services/recent-apartments.service';
-import { Apartment, ChargeCategory, MonthlyBill } from '../models/models';
+import { AllocationMethod, Apartment, ChargeCategory, MonthlyBill } from '../models/models';
 import {
   currentMonthId,
+  isEditableMonthId,
   isValidMonthId,
   monthRangeDescending,
   nextMonthId,
@@ -72,7 +73,7 @@ export class ApartmentPage implements OnInit, OnDestroy {
       year: month.slice(0, 4),
       showYear: index === 0 || month.slice(0, 4) !== monthIds[index - 1].slice(0, 4),
       hasBill: monthsWithBills.has(month),
-      canAdd: month === nextMonth,
+      canAdd: isEditableMonthId(month),
     }));
   });
   protected readonly selectedMonth = signal('');
@@ -83,12 +84,14 @@ export class ApartmentPage implements OnInit, OnDestroy {
   protected readonly error = signal('');
   protected readonly notice = signal('');
   protected readonly showGroupDetails = signal(false);
+  protected readonly expandedMeterHelp = signal(new Set<string>());
 
   protected editorToken = '';
   protected categoryDrafts: Record<string, CategoryDraft> = {};
   protected meterReadingDrafts: Record<string, Record<string, MeterReadingDraft>> = {};
   protected customColumns: CustomColumnDraft[] = [];
   protected paidDraft: Record<string, boolean> = {};
+  protected commentDraft = '';
 
   private routeSubscription?: Subscription;
 
@@ -138,7 +141,7 @@ export class ApartmentPage implements OnInit, OnDestroy {
     }
 
     if (!this.isEditableMonth(monthId)) {
-      this.error.set('You can edit bills for the current month or the next month.');
+      this.error.set('You can edit bills for the previous, current, or next month.');
       return;
     }
 
@@ -180,6 +183,10 @@ export class ApartmentPage implements OnInit, OnDestroy {
     return this.selectedMonth() === nextMonthId();
   }
 
+  protected canEditSelectedMonth(): boolean {
+    return this.isEditableMonth(this.selectedMonth());
+  }
+
   protected async unlockEditor(): Promise<void> {
     const token = this.editorToken.trim().toLowerCase();
     if (!/^[a-f0-9]{48}$/.test(token)) {
@@ -194,7 +201,7 @@ export class ApartmentPage implements OnInit, OnDestroy {
 
     const monthId = this.selectedMonth();
     if (!this.isEditableMonth(monthId)) {
-      this.error.set('You can edit bills for the current month or the next month.');
+      this.error.set('You can edit bills for the previous, current, or next month.');
       return;
     }
 
@@ -245,7 +252,7 @@ export class ApartmentPage implements OnInit, OnDestroy {
       return;
     }
     if (!this.isEditableMonth(this.selectedMonth())) {
-      this.error.set('You can save bills for the current month or the next month.');
+      this.error.set('You can save bills for the previous, current, or next month.');
       return;
     }
 
@@ -297,6 +304,156 @@ export class ApartmentPage implements OnInit, OnDestroy {
     }).format((cents ?? 0) / 100);
   }
 
+  protected allocationLabel(allocation: AllocationMethod): string {
+    const labels: Record<AllocationMethod, string> = {
+      equal: 'Equal split',
+      manual: 'Flat-wise',
+      fixed: 'Fixed per flat',
+      usage: 'Usage based',
+    };
+    return labels[allocation];
+  }
+
+  protected exportExpenseSummary(bill: MonthlyBill): void {
+    const apartment = this.apartment();
+    if (!apartment) {
+      return;
+    }
+
+    const rows: Array<Array<string | number>> = [
+      ['Apartment', apartment.name],
+      ['Location', apartment.location],
+      ['Number of flats', apartment.houses.length],
+      ['Month', this.monthLabel(bill.month)],
+      ['Comment', bill.comment?.trim() || ''],
+      [],
+      ['Expense Summary', 'Amount (₹)'],
+    ];
+
+    for (const group of this.summaryGroups(bill)) {
+      rows.push([group.label, this.rupees(group.totalCents)]);
+      if (group.categories.length > 1) {
+        for (const category of group.categories) {
+          rows.push([`  ${category.label}`, this.rupees(this.categoryTotal(bill, category.id))]);
+        }
+      }
+    }
+    rows.push(['Total maintenance', this.rupees(this.maintenanceTotal(bill))]);
+
+    rows.push([]);
+    rows.push(['Category Details']);
+    rows.push(['Category', 'Group', 'Allocation', 'Usage unit', 'Amount (₹)']);
+    for (const category of apartment.categories) {
+      rows.push([
+        category.label,
+        category.groupLabel || '',
+        category.allocation,
+        category.usageUnit || '',
+        this.rupees(this.categoryTotal(bill, category.id)),
+      ]);
+    }
+    for (const column of bill.customColumns ?? []) {
+      rows.push([
+        column.label,
+        'Month-only column',
+        'manual',
+        '',
+        this.rupees(
+          Object.values(column.amountsCents).reduce((total, amount) => total + amount, 0),
+        ),
+      ]);
+    }
+
+    rows.push([]);
+    rows.push(['Flat-wise Bill']);
+    const flatHeaders: Array<string | number> = [
+      'Flat no.',
+      ...apartment.categories.map((category) => category.label),
+    ];
+    for (const column of bill.customColumns ?? []) {
+      flatHeaders.push(column.label);
+    }
+    flatHeaders.push('Total', 'Status');
+    rows.push(flatHeaders);
+
+    for (const house of apartment.houses) {
+      const flatRow: Array<string | number> = [house.number];
+      for (const category of apartment.categories) {
+        flatRow.push(this.rupees(this.amountForHouse(bill, category.id, house.id)));
+      }
+      for (const column of bill.customColumns ?? []) {
+        flatRow.push(this.rupees(column.amountsCents[house.id] ?? 0));
+      }
+      flatRow.push(
+        this.rupees(this.totalForHouse(bill, house.id)),
+        bill.paid?.[house.id] ? 'Paid' : 'Unpaid',
+      );
+      rows.push(flatRow);
+    }
+
+    const meterSummaries = this.meterReadingSummaries(bill);
+    if (meterSummaries.length > 0) {
+      rows.push([]);
+      rows.push(['Meter Details']);
+      rows.push([
+        'Meter group',
+        'Flat no.',
+        'Previous',
+        'Current',
+        'Difference',
+        'Usage unit',
+        'Total amount (₹)',
+      ]);
+      for (const meterGroup of meterSummaries) {
+        for (const house of apartment.houses) {
+          const reading = meterGroup.readings[house.id];
+          const previous = reading?.previous ?? 0;
+          const current = reading?.current ?? 0;
+          rows.push([
+            meterGroup.label,
+            house.number,
+            previous,
+            current,
+            current - previous,
+            meterGroup.unitLabel,
+            this.rupees(meterGroup.amountsCents[house.id] ?? 0),
+          ]);
+        }
+      }
+    }
+
+    const csv = rows
+      .map((row) => row.map((value) => this.escapeCsvCell(value)).join(','))
+      .join('\r\n');
+    const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const monthName = bill.month.replace(/[^0-9-]/g, '');
+    const apartmentName = apartment.name
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'apartment';
+    link.href = url;
+    link.download = `${apartmentName}-${monthName}-expense-summary.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  private rupees(cents: number): string {
+    return ((cents ?? 0) / 100).toFixed(2);
+  }
+
+  private escapeCsvCell(value: string | number): string {
+    const text = String(value ?? '');
+    const safeText = /^[=+\-@]/.test(text) ? `'${text}` : text;
+    return /[",\r\n]/.test(safeText)
+      ? `"${safeText.replace(/"/g, '""')}"`
+      : safeText;
+  }
+
   protected amountForHouse(bill: MonthlyBill, categoryId: string, houseId: string): number {
     return bill.entries?.[categoryId]?.[houseId] ?? 0;
   }
@@ -335,6 +492,18 @@ export class ApartmentPage implements OnInit, OnDestroy {
 
   protected toggleGroupDetails(): void {
     this.showGroupDetails.update((showing) => !showing);
+  }
+
+  protected toggleMeterHelp(groupKey: string): void {
+    this.expandedMeterHelp.update((expanded) => {
+      const next = new Set(expanded);
+      if (next.has(groupKey)) {
+        next.delete(groupKey);
+      } else {
+        next.add(groupKey);
+      }
+      return next;
+    });
   }
 
   protected groupMeterSummary(
@@ -535,6 +704,7 @@ export class ApartmentPage implements OnInit, OnDestroy {
       return;
     }
 
+    this.expandedMeterHelp.set(new Set());
     this.categoryDrafts = {};
     const targetMonth = bill?.month ?? this.selectedMonth();
     const previousBill = this.months()
@@ -585,6 +755,7 @@ export class ApartmentPage implements OnInit, OnDestroy {
     this.paidDraft = Object.fromEntries(
       apartment.houses.map((house) => [house.id, bill?.paid?.[house.id] ?? false]),
     );
+    this.commentDraft = bill?.comment?.trim() ?? '';
   }
 
   private buildBill(apartment: Apartment): MonthlyBill {
@@ -688,6 +859,7 @@ export class ApartmentPage implements OnInit, OnDestroy {
 
     return {
       month: this.selectedMonth(),
+      comment: this.commentDraft.trim(),
       entries,
       totalsCents,
       usage,
@@ -704,7 +876,7 @@ export class ApartmentPage implements OnInit, OnDestroy {
   }
 
   private isEditableMonth(month: string): boolean {
-    return month === currentMonthId() || month === nextMonthId();
+    return isEditableMonthId(month);
   }
 
   private readEditorToken(apartmentId: string): string | null {

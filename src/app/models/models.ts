@@ -27,6 +27,7 @@ export interface Apartment {
 
 export interface MonthlyBill {
   month: string;
+  comment?: string;
   entries: Record<string, Record<string, number>>;
   totalsCents: Record<string, number>;
   usage: Record<string, Record<string, number>>;

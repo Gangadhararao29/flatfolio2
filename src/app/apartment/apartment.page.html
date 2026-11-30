@@ -45,11 +45,11 @@
             <button
               class="btn btn-solid theme-primary"
               type="button"
-              (click)="showEditor()"
-              [disabled]="saving()"
+              (click)="showEditor(selectedMonth())"
+              [disabled]="saving() || !canEditSelectedMonth()"
             >
               <i class="bi bi-pencil-square" aria-hidden="true"></i>
-              Edit this month’s bill
+              Edit selected month’s bill
             </button>
             <button
               class="btn btn-outline theme-secondary"
@@ -64,8 +64,9 @@
         </div>
         <p class="month-note">
           <i class="bi bi-info-circle" aria-hidden="true"></i>
-          You can prepare next month anytime. Its water previous readings use this month’s saved
-          current readings when available; reopen next month after saving this month to refresh them.
+          You can edit last month or this month, and prepare next month anytime. Next month’s water
+          readings use this month’s saved readings when available; reopen it after saving this month
+          to refresh them.
         </p>
 
         @if (monthOptions().length > 0) {
@@ -182,8 +183,31 @@
 
           @for (group of meterReadingGroups(); track group.key) {
             <div class="editor-section meter-card">
-              <h3><i class="bi bi-speedometer2" aria-hidden="true"></i>{{ group.label }} meter readings</h3>
-              <p class="small fg-secondary mb-2">
+              <div class="meter-card-heading">
+                <h3><i class="bi bi-speedometer2" aria-hidden="true"></i>{{ group.label }} meter readings</h3>
+                <button
+                  class="icon-button meter-help-toggle"
+                  type="button"
+                  [attr.aria-expanded]="expandedMeterHelp().has(group.key)"
+                  [attr.aria-controls]="'meter-help-' + $index"
+                  [attr.aria-label]="
+                    (expandedMeterHelp().has(group.key) ? 'Hide ' : 'Show ')
+                      + group.label + ' meter reading help'
+                  "
+                  [attr.title]="
+                    (expandedMeterHelp().has(group.key) ? 'Hide ' : 'Show ')
+                      + group.label + ' meter reading help'
+                  "
+                  (click)="toggleMeterHelp(group.key)"
+                >
+                  <i class="bi bi-info-circle" aria-hidden="true"></i>
+                </button>
+              </div>
+              <p
+                class="small fg-secondary meter-help"
+                [hidden]="!expandedMeterHelp().has(group.key)"
+                [attr.id]="'meter-help-' + $index"
+              >
                 Usage is calculated as current minus previous reading and shared by usage-based
                 labels in this group. Previous readings use the latest earlier bill when available;
                 otherwise they start at zero. For next month, reopening the bill refreshes previous
@@ -243,8 +267,18 @@
               <div class="editor-section category-editor">
                 <div class="category-editor-heading">
                   <div>
-                    <h3>{{ category.label }}</h3>
-                    <span class="badge theme-secondary">{{ category.allocation }}</span>
+                    <div class="category-title-row">
+                      <h3>{{ category.label }}</h3>
+                      <span
+                        class="allocation-tag"
+                        [class.allocation-tag-equal]="category.allocation === 'equal'"
+                        [class.allocation-tag-manual]="category.allocation === 'manual'"
+                        [class.allocation-tag-fixed]="category.allocation === 'fixed'"
+                        [class.allocation-tag-usage]="category.allocation === 'usage'"
+                      >
+                        {{ allocationLabel(category.allocation) }}
+                      </span>
+                    </div>
                   </div>
                   @if (category.allocation === 'equal' || category.allocation === 'usage') {
                     <div class="input-group">
@@ -262,20 +296,14 @@
                   }
                 </div>
 
-                @if (category.allocation === 'equal') {
-                  <p class="small fg-secondary mb-0">
-                    The total is split equally across all flats.
-                  </p>
-                } @else if (category.allocation === 'fixed') {
+                @if (category.allocation === 'fixed') {
                   <p class="small fg-secondary mb-0">
                     Each flat is charged {{ money(category.fixedAmountCents) }}.
                   </p>
-                } @else if (category.allocation === 'usage' && category.groupLabel.trim()) {
-                  <p class="small fg-secondary mb-0">
-                    Enter this source’s invoice total. It will be split using the
-                    {{ category.groupLabel }} meter readings above.
-                  </p>
-                } @else {
+                } @else if (
+                  category.allocation === 'manual'
+                    || (category.allocation === 'usage' && !category.groupLabel.trim())
+                ) {
                   <div class="table-responsive">
                     <table class="table table-sm align-middle mb-0">
                       <thead>
@@ -416,6 +444,20 @@
             </div>
           </div>
 
+          <div class="comment-section">
+            <h3><i class="bi bi-chat-left-text" aria-hidden="true"></i> Monthly comments</h3>
+            <label class="visually-hidden" for="monthly-comment">Comments for {{ monthLabel(selectedMonth()) }}</label>
+            <textarea
+              id="monthly-comment"
+              class="form-control"
+              rows="4"
+              maxlength="2000"
+              placeholder="Add notes or comments for this month"
+              [(ngModel)]="commentDraft"
+              [ngModelOptions]="{ standalone: true }"
+            ></textarea>
+          </div>
+
           <div class="save-bar">
             <button
               class="btn btn-solid theme-primary"
@@ -435,11 +477,21 @@
         <section class="card surface-card workspace-card summary-panel">
           <div class="card-body">
             <div class="section-heading">
-              <span class="section-icon"><i class="bi bi-receipt" aria-hidden="true"></i></span>
-              <div>
-                <p class="eyebrow">MONTHLY BREAKDOWN</p>
-                <h2>Expense summary</h2>
+              <div class="d-flex align-items-center gap-2">
+                <span class="section-icon"><i class="bi bi-receipt" aria-hidden="true"></i></span>
+                <div>
+                  <p class="eyebrow">MONTHLY BREAKDOWN</p>
+                  <h2>Expense summary</h2>
+                </div>
               </div>
+              <button
+                class="btn btn-outline theme-secondary btn-sm"
+                type="button"
+                (click)="exportExpenseSummary(selectedBill)"
+              >
+                <i class="bi bi-download" aria-hidden="true"></i>
+                Export CSV
+              </button>
             </div>
             <div class="row g-2 md:g-3">
               @for (group of summaryGroups(selectedBill); track group.key) {
@@ -490,6 +542,12 @@
                 </div>
               </div>
             </div>
+            @if (selectedBill.comment?.trim()) {
+              <div class="monthly-comment">
+                <h3><i class="bi bi-chat-left-text" aria-hidden="true"></i> Monthly comments</h3>
+                <p>{{ selectedBill.comment }}</p>
+              </div>
+            }
           </div>
         </section>
 

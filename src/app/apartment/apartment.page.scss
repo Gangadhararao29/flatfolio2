@@ -25,6 +25,7 @@
 .category-editor-heading,
 .custom-columns-heading,
 .payment-section h3,
+.comment-section h3,
 .save-bar,
 .section-heading,
 .bill-heading {
@@ -232,7 +233,9 @@
 .unlock-card h2 i,
 .editor-section h3 i,
 .custom-columns-heading h3 i,
-.payment-section h3 i {
+.payment-section h3 i,
+.comment-section h3 i,
+.monthly-comment h3 i {
   color: #1f6f5c;
 }
 
@@ -261,7 +264,9 @@
 
 .editor-section h3,
 .custom-columns-heading h3,
-.payment-section h3 {
+.payment-section h3,
+.comment-section h3,
+.monthly-comment h3 {
   display: flex;
   align-items: center;
   gap: 0.45rem;
@@ -271,8 +276,32 @@
   font-weight: 700;
 }
 
-.meter-card > p {
+.meter-card-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.65rem;
+}
+
+.meter-card-heading h3 {
+  margin: 0;
+}
+
+.meter-help-toggle {
+  flex: 0 0 auto;
+  border-radius: 0.55rem;
+  color: #1f6f5c;
+  background: #eaf4ee;
+}
+
+.meter-help-toggle:hover {
+  background: #dcebe1;
+}
+
+.meter-help {
   max-width: 68rem;
+  margin: 0 0 0.65rem;
   line-height: 1.5;
 }
 
@@ -282,10 +311,53 @@
 }
 
 .category-editor-heading h3 {
-  margin: 0 0 0.3rem;
+  margin: 0;
   color: #293d32;
   font-size: 1rem;
   font-weight: 700;
+}
+
+.category-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.allocation-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.55rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 650;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.allocation-tag-equal {
+  color: #165646;
+  border-color: #cfe4d8;
+  background: #eaf4ee;
+}
+
+.allocation-tag-manual {
+  color: #805a1c;
+  border-color: #f0dfb8;
+  background: #fbf3e2;
+}
+
+.allocation-tag-fixed {
+  color: #4b5c76;
+  border-color: #dce4ef;
+  background: #edf2f8;
+}
+
+.allocation-tag-usage {
+  color: #286286;
+  border-color: #cde2ed;
+  background: #eaf4f8;
 }
 
 .category-editor-heading .input-group {
@@ -333,6 +405,41 @@
   margin-bottom: 0.65rem;
 }
 
+.comment-section,
+.monthly-comment {
+  margin-top: 1.2rem;
+  padding: 0.9rem;
+  border: 1px solid #e6ebe4;
+  border-radius: 0.85rem;
+  background: #fbfcfa;
+}
+
+.comment-section textarea {
+  resize: vertical;
+  min-height: 6rem;
+  border-color: #dde5dd;
+  background: #fff;
+}
+
+.monthly-comment {
+  margin-bottom: 0;
+  background: #f7faf7;
+}
+
+.monthly-comment h3 {
+  margin: 0 0 0.45rem;
+  color: #293d32;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.monthly-comment p {
+  margin: 0;
+  color: #40574a;
+  white-space: pre-wrap;
+  line-height: 1.55;
+}
+
 .payment-list {
   display: flex;
   flex-wrap: wrap;
@@ -362,6 +469,7 @@
 .section-heading {
   gap: 0.7rem;
   margin-bottom: 0.85rem;
+  justify-content: space-between;
 }
 
 .section-icon {

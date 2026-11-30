@@ -59,37 +59,43 @@
             <div class="preview-heading">
               <div>
                 <p class="preview-kicker">MONTHLY OVERVIEW</p>
-                <h2>Maple Residency</h2>
-                <p class="preview-subtitle">A simple view of this month</p>
+                <h2>{{ preview.apartmentName }}</h2>
+                <p class="preview-subtitle">
+                  <i class="bi bi-geo-alt" aria-hidden="true"></i> {{ preview.location }}
+                  <span aria-hidden="true">·</span>
+                  <i class="bi bi-door-open" aria-hidden="true"></i> {{ preview.flatCount }} flats
+                </p>
               </div>
               <span class="calendar-icon"><i class="bi bi-calendar3" aria-hidden="true"></i></span>
             </div>
             <div class="total-card">
               <div>
-                <p class="total-label">Total maintenance</p>
-                <p class="total-amount">₹ 2,450 <span>/ flat</span></p>
+                <p class="total-label">{{ preview.month }} · TOTAL MAINTENANCE</p>
+                <p class="total-amount">{{ preview.totalExpenses }} <span>across all flats</span></p>
               </div>
               <span class="total-icon"><i class="bi bi-receipt" aria-hidden="true"></i></span>
             </div>
             <div class="preview-list">
               <div class="preview-list-heading">
-                <span>EXPENSE BREAKDOWN</span>
-                <span>THIS MONTH</span>
+                <span>EXPENSE SUMMARY</span>
+                <span>{{ preview.month }}</span>
               </div>
-              <div class="expense-row">
-                <span class="expense-icon expense-icon-green"><i class="bi bi-droplet" aria-hidden="true"></i></span>
-                <span class="expense-name">Water</span>
-                <span class="expense-amount">₹ 850</span>
-              </div>
-              <div class="expense-row">
-                <span class="expense-icon expense-icon-blue"><i class="bi bi-lightning-charge" aria-hidden="true"></i></span>
-                <span class="expense-name">Common electricity</span>
-                <span class="expense-amount">₹ 1,100</span>
-              </div>
-              <div class="expense-row">
-                <span class="expense-icon expense-icon-amber"><i class="bi bi-stars" aria-hidden="true"></i></span>
-                <span class="expense-name">Other charges</span>
-                <span class="expense-amount">₹ 500</span>
+              @for (category of preview.categories; track category.label) {
+                <div class="expense-row">
+                  <span class="expense-icon" [class]="category.iconColor">
+                    <i class="bi" [class]="category.icon" aria-hidden="true"></i>
+                  </span>
+                  <span class="expense-name">{{ category.label }}</span>
+                  <span class="expense-amount">{{ category.amount }}</span>
+                </div>
+              }
+              <div class="preview-flat-row">
+                <span>
+                  <span class="preview-flat-label">FLAT-WISE BILL</span>
+                  <strong>Flat {{ preview.flatNumber }}</strong>
+                </span>
+                <span class="preview-flat-total">{{ preview.flatTotal }}</span>
+                <span class="preview-paid"><i class="bi bi-check-circle-fill" aria-hidden="true"></i> {{ preview.paymentStatus }}</span>
               </div>
             </div>
           </article>
@@ -103,24 +109,20 @@
           <p>Everything residents and apartment admins need to stay on the same page.</p>
         </div>
         <div class="feature-grid">
-          <article class="feature-card">
-            <span class="feature-icon feature-icon-green"><i class="bi bi-calendar2-week" aria-hidden="true"></i></span>
-            <p class="feature-number">01 / MONTHLY VIEW</p>
-            <h3>See the whole picture</h3>
-            <p>Review monthly totals and expense categories together, with past bills easy to revisit.</p>
-          </article>
-          <article class="feature-card">
-            <span class="feature-icon feature-icon-blue"><i class="bi bi-grid-1x2" aria-hidden="true"></i></span>
-            <p class="feature-number">02 / FLAT-WISE</p>
-            <h3>Know where it goes</h3>
-            <p>Check charges and payment status for each flat in a clean, straightforward view.</p>
-          </article>
-          <article class="feature-card">
-            <span class="feature-icon feature-icon-amber"><i class="bi bi-sliders" aria-hidden="true"></i></span>
-            <p class="feature-number">03 / ADMIN TOOLS</p>
-            <h3>Make bills fit your building</h3>
-            <p>Authorized editors can update charges, track payments, and tailor bill columns.</p>
-          </article>
+          @for (feature of features; track feature.number) {
+            <article class="feature-card">
+              <div class="feature-header d-flex align-items-center">
+                <span class="feature-icon" [class]="feature.iconColor">
+                  <i class="bi" [class]="feature.icon" aria-hidden="true"></i>
+                </span>
+                <div class="feature-copy">
+                  <p class="feature-number">{{ feature.number }}</p>
+                  <h3>{{ feature.title }}</h3>
+                  <p class="feature-description">{{ feature.description }}</p>
+                </div>
+              </div>
+            </article>
+          }
         </div>
       </section>
 

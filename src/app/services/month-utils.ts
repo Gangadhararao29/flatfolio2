@@ -10,6 +10,15 @@ export function nextMonthId(date = new Date()): string {
   return currentMonthId(new Date(date.getFullYear(), date.getMonth() + 1, 1));
 }
 
+export function previousMonthId(date = new Date()): string {
+  return currentMonthId(new Date(date.getFullYear(), date.getMonth() - 1, 1));
+}
+
+export function isEditableMonthId(month: string, date = new Date()): boolean {
+  return isValidMonthId(month)
+    && [previousMonthId(date), currentMonthId(date), nextMonthId(date)].includes(month);
+}
+
 export function monthRangeDescending(startMonth: string, endMonth: string): string[] {
   if (!isValidMonthId(startMonth) || !isValidMonthId(endMonth) || startMonth > endMonth) {
     return [];
