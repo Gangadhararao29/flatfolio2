@@ -17,6 +17,7 @@
     "@angular/forms": "^22.1.0",
     "@angular/platform-browser": "^22.1.0",
     "@angular/router": "^22.1.0",
+    "@angular/service-worker": "^22.1.0",
     "bootstrap": "^6.0.0-alpha.2",
     "bootstrap-icons": "^1.13.2",
     "firebase": "^13.4.0",

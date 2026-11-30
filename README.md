@@ -36,6 +36,10 @@ ng build
 
 This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
 
+## Progressive web app
+
+The production build includes a web app manifest and Angular service worker. Deploy it over HTTPS to enable installation; the service worker caches the app shell for repeat visits and offline loading. Firebase-backed apartment data and other live requests still require a network connection.
+
 ## Running unit tests
 
 To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
