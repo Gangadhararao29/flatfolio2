@@ -4,6 +4,7 @@
 
 .admin-page {
   min-height: 100vh;
+  min-height: 100dvh;
   color: #1d2925;
   background: #f6f7f3;
 }
@@ -120,6 +121,7 @@
 .login-layout {
   display: grid;
   min-height: min(680px, calc(100vh - 73px));
+  min-height: min(680px, calc(100dvh - 73px));
   place-items: center;
   padding: 2rem 0;
 }
@@ -485,7 +487,8 @@
   }
 
   .home-link {
-    width: 2.2rem;
+    width: 2.75rem;
+    min-height: 2.75rem;
     padding: 0;
   }
 
@@ -503,12 +506,14 @@
   }
 
   .signout-button {
+    min-height: 2.75rem;
     padding: 0.45rem 0.55rem;
     font-size: 0.74rem;
   }
 
   .login-layout {
     min-height: calc(100vh - 63px);
+    min-height: calc(100dvh - 63px);
     padding: 1.5rem 0;
   }
 
@@ -553,12 +558,18 @@
 
   .card-action {
     flex: 1;
-    min-height: 2.5rem;
+    min-height: 2.75rem;
   }
 
   .access-panel {
     margin-top: 0.65rem;
     padding: 0.6rem 0.65rem;
+  }
+}
+
+@media (max-width: 359px) {
+  .admin-user-email {
+    max-width: 6rem;
   }
 }
 

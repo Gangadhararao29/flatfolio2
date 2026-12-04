@@ -4,6 +4,7 @@
 
 .apartment-admin-page {
   min-height: 100vh;
+  min-height: 100dvh;
   color: #1d2925;
   background: #f6f7f3;
 }
@@ -350,8 +351,22 @@
   }
 
   .back-link {
+    min-height: 2.75rem;
     padding: 0.45rem 0.55rem;
     font-size: 0.74rem;
+  }
+
+  .editor-card .form-control {
+    min-height: 2.75rem;
+    font-size: 1rem;
+  }
+
+  .editor-card .btn {
+    min-height: 2.75rem;
+  }
+
+  .editor-card .btn-outline.theme-secondary {
+    min-height: 44px;
   }
 
   .page-heading {
@@ -392,7 +407,8 @@
   }
 
   .billing-group-controls .btn {
-    align-self: flex-start;
+    min-height: 2.75rem;
+    width: 100%;
   }
 
   .house-builder {
@@ -414,6 +430,16 @@
 
   .billing-actions > button {
     width: 100%;
+  }
+
+  .primary-submit {
+    min-height: 2.75rem;
+    width: 100%;
+  }
+
+  .remove-flat-button,
+  .add-flat-button {
+    min-height: 2.75rem;
   }
 }
 

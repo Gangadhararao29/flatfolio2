@@ -4,6 +4,7 @@
 
 .apartment-page {
   min-height: 100vh;
+  min-height: 100dvh;
   color: #1d2925;
   background: #f6f7f3;
 }
@@ -625,6 +626,23 @@
 }
 
 @media (max-width: 640px) {
+  .admin-link,
+  .monthly-actions .btn,
+  .unlock-card .btn,
+  .save-bar .btn {
+    min-height: 2.75rem;
+  }
+
+  .form-control,
+  .form-control-sm {
+    min-height: 2.75rem;
+    font-size: 1rem;
+  }
+
+  .payment-list label {
+    min-height: 2.75rem;
+  }
+
   .apartment-container {
     padding: 0.35rem 0.75rem 1.25rem;
   }
@@ -743,5 +761,13 @@
   .apartment-page *::after {
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+@media (max-width: 359px) {
+  .custom-column .row > .col-6 {
+    width: 100%;
+    max-width: 100%;
+    flex: 0 0 100%;
   }
 }

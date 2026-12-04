@@ -1,63 +1,192 @@
-# Flatfolio2
+# Flatfolio
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.1.5.
+**A clear, modern apartment maintenance and monthly billing platform.**
 
-## Development server
+Flatfolio helps apartment communities record shared expenses, divide charges across flats, track payments, and keep monthly records in one place. It is a responsive Angular 22 progressive web app backed by Firebase.
 
-To start a local development server, run:
+**Live app:** [flatfolio2.web.app](https://flatfolio2.web.app)
+
+<div align="center">
+
+[![Angular](https://img.shields.io/badge/Angular-22-dd0031?logo=angular&logoColor=white)](https://angular.dev/)
+[![Firebase](https://img.shields.io/badge/Firebase-Firestore%20%26%20Hosting-ffca28?logo=firebase&logoColor=black)](https://firebase.google.com/)
+[![Bootstrap](https://img.shields.io/badge/Bootstrap-6-7952b3?logo=bootstrap&logoColor=white)](https://getbootstrap.com/)
+[![PWA](https://img.shields.io/badge/PWA-Enabled-5a0fc8)](https://web.dev/progressive-web-apps/)
+
+</div>
+
+## Features
+
+- **Monthly bill management** - Browse, prepare, edit, and save apartment bills.
+- **Flexible expense allocation** - Divide costs equally, by meter usage, as fixed amounts, or manually.
+- **Flat-wise details** - View each flat's charges, usage, custom columns, totals, and payment status.
+- **Meter readings** - Record previous and current readings and calculate usage-based allocations.
+- **Custom charge categories** - Configure expense groups and categories for each apartment.
+- **Apartment administration** - Create apartments, generate flat numbers, and manage apartment details.
+- **Editor access codes** - Share secure, rotating codes for authorized monthly bill editing.
+- **CSV export** - Download detailed bill data for reporting and sharing.
+- **Recent apartments** - Quickly return to apartments previously opened in the browser.
+- **Installable PWA** - Use the app from supported mobile and desktop browsers.
+
+## Tech Stack
+
+| Area | Technology |
+| --- | --- |
+| Frontend | Angular 22, standalone components, Angular Router |
+| UI | Bootstrap 6, Bootstrap Icons, SCSS |
+| Backend | Firebase Firestore |
+| Authentication | Firebase Authentication with Google sign-in |
+| Hosting | Firebase Hosting |
+| Offline shell | Angular Service Worker |
+| Testing | Vitest, Angular unit-test builder |
+| Language | TypeScript 6 |
+
+## Application Routes
+
+| Route | Purpose |
+| --- | --- |
+| `/` | Flatfolio home page |
+| `/:apartmentId` | Public apartment bill view and editor |
+| `/admin` | Google-authenticated apartment administration |
+| `/admin/apartments/new` | Create a new apartment |
+| `/admin/apartments/:apartmentId` | Edit an apartment |
+
+## Getting Started
+
+### Prerequisites
+
+- Node.js 20 or newer
+- npm
+- A Firebase project
+- Firebase CLI (`npm install -g firebase-tools`)
+
+### 1. Clone and install
 
 ```bash
-ng serve
+git clone <your-repository-url>
+cd flatfolio2
+npm install
 ```
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+### 2. Configure Firebase
 
-## Code scaffolding
+Create a Firebase web app and replace the configuration in:
 
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+```text
+src/app/services/firebase.ts
+```
+
+Enable the following Firebase services:
+
+- **Firestore Database**
+- **Firebase Authentication** with the Google provider
+- **Firebase Hosting** if you plan to deploy the app
+
+The default administrator account is configured in two places:
+
+- `src/app/admin/admin.page.ts`
+- `firestore.rules`
+
+Update `gangadhararao29@gmail.com` to your own verified Google account email in both locations before using the app.
+
+> [!IMPORTANT]
+> Firebase web configuration values identify your project and are not service-account credentials. Keep service-account keys and private credentials out of this repository.
+
+### 3. Configure and deploy Firestore rules
+
+Make sure `.firebaserc` points to your Firebase project, then deploy the rules:
 
 ```bash
-ng generate component component-name
+firebase use --add
+firebase deploy --only firestore:rules
 ```
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+The rules allow public apartment and bill reads while restricting apartment administration to the configured verified administrator. Monthly bill writes require a valid, active apartment editor code.
+
+### 4. Start the development server
 
 ```bash
-ng generate --help
+npm start
 ```
 
-## Building
+Open `http://localhost:4200/`. The app reloads automatically when source files change.
 
-To build the project run:
+## Running Tests
+
+Run the unit test suite:
 
 ```bash
-ng build
+npm test
 ```
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
-
-## Progressive web app
-
-The production build includes a web app manifest and Angular service worker. Deploy it over HTTPS to enable installation; the service worker caches the app shell for repeat visits and offline loading. Firebase-backed apartment data and other live requests still require a network connection.
-
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
+Run a production build:
 
 ```bash
-ng test
+npm run build
 ```
 
-## Running end-to-end tests
+Build output is written to `dist/flatfolio2/browser`.
 
-For end-to-end (e2e) testing, run:
+## Firebase Emulator
+
+Start the configured Firestore emulator:
 
 ```bash
-ng e2e
+firebase emulators:start --only firestore
 ```
 
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
+The emulator port configured in `firebase.json` is `9327`.
 
-## Additional Resources
+## Deploy to Firebase Hosting
 
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+Build and deploy the app:
+
+```bash
+npm run deploy
+```
+
+Or run the steps separately:
+
+```bash
+npm run build
+firebase deploy --only hosting
+```
+
+After the first successful deployment, Firebase will provide a Hosting URL such as `https://<project-id>.web.app`.
+
+## Project Structure
+
+```text
+src/
+  app/
+    admin/              Administrator dashboard and access
+    apartment/          Public apartment bills and editing
+    apartment-admin/    Apartment setup and configuration
+    home/               Landing page
+    models/             Shared application models
+    services/           Firebase, billing, and data services
+    toast/              Notification component
+  public/
+    icons/              PWA icons
+firebase.json           Firebase Hosting and emulator configuration
+firestore.rules         Firestore read and write permissions
+ngsw-config.json        Angular service worker configuration
+```
+
+## Firestore Collections
+
+| Collection | Purpose |
+| --- | --- |
+| `apartments` | Apartment profile, flats, groups, and charge categories |
+| `apartments/{id}/months` | Monthly bills and payment data |
+| `apartmentEditorTokens` | Active editor codes and token versions |
+| `editorWriteProofs` | Short-lived proof records used by bill editor writes |
+
+## Contributing
+
+1. Fork the repository.
+2. Create a feature branch.
+3. Make and test your changes.
+4. Open a pull request.
+
+Please keep changes focused and run `npm test` and `npm run build` before submitting.

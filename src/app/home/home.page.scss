@@ -4,6 +4,7 @@
 
 .home-page {
   min-height: 100vh;
+  min-height: 100dvh;
   color: #1d2925;
   background: #f6f7f3;
 }
@@ -566,6 +567,10 @@
     min-height: 62px;
   }
 
+  .admin-link {
+    min-height: 2.75rem;
+  }
+
   .site-nav {
     gap: 0.8rem;
   }
@@ -659,6 +664,11 @@
 }
 
 @media (max-width: 420px) {
+  .changelog summary,
+  .footer-bottom a {
+    min-height: 2.75rem;
+  }
+
   .changelog-panel {
     width: min(20rem, calc(100vw - 3rem));
   }

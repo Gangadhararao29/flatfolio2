@@ -18,6 +18,7 @@
 
 body {
   min-height: 100vh;
+  min-height: 100dvh;
   background-color: var(--bs-bg-body);
 }
 
@@ -151,4 +152,38 @@ body {
 .app-toast-container .toast-dismiss:focus-visible {
   outline: 2px solid #6aa68a;
   outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  button,
+  .btn,
+  .admin-link,
+  .card-action,
+  .back-link,
+  .primary-action,
+  .create-button,
+  .signout-button,
+  .google-button,
+  .add-flat-button,
+  .remove-flat-button,
+  .changelog summary,
+  .footer-bottom a {
+    min-height: 2.75rem;
+  }
+
+  .icon-button,
+  .code-icon-button {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  .form-control,
+  .form-select,
+  .search-field input {
+    font-size: 16px;
+  }
+
+  .table-responsive {
+    -webkit-overflow-scrolling: touch;
+  }
 }
