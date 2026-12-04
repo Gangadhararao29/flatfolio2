@@ -6,6 +6,8 @@ Flatfolio helps apartment communities record shared expenses, divide charges acr
 
 **Live app:** [flatfolio2.web.app](https://flatfolio2.web.app)
 
+**Local test apartment:** [Open test apartment](http://localhost:4200/rCb5gkFF5cLcWC6hgWR8)
+
 <div align="center">
 
 [![Angular](https://img.shields.io/badge/Angular-22-dd0031?logo=angular&logoColor=white)](https://angular.dev/)
