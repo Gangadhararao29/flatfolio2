@@ -11,59 +11,25 @@
 
 .apartment-container {
   max-width: 1160px;
-  padding: 0.65rem 1rem 2.5rem;
+  padding: 0.65rem 1rem 3rem;
 }
 
-.site-header,
-.brand,
 .admin-link,
 .apartment-hero .card-body,
 .apartment-meta,
 .monthly-heading,
-.monthly-actions,
-.editor-heading,
-.category-editor-heading,
-.custom-columns-heading,
-.payment-section h3,
-.comment-section h3,
-.save-bar,
-.section-heading,
-.bill-heading {
+.monthly-actions {
   display: flex;
   align-items: center;
 }
 
-.site-header {
-  min-height: 64px;
-  justify-content: space-between;
-  border-bottom: 1px solid rgba(29, 41, 37, 0.1);
-}
-
-.brand {
-  gap: 0.65rem;
-  color: #173c31;
-  font-size: 1.25rem;
-  font-weight: 750;
-  letter-spacing: -0.06em;
-  text-decoration: none;
-}
-
-.brand-mark,
 .apartment-hero-icon,
-.section-icon,
 .empty-state-icon {
   display: grid;
   flex: 0 0 auto;
   place-items: center;
   aspect-ratio: 1;
   border-radius: 0.8rem;
-}
-
-.brand-mark {
-  width: 2.35rem;
-  font-size: 1.08rem;
-  color: #fff;
-  background: #1f6f5c;
 }
 
 .admin-link {
@@ -83,6 +49,27 @@
   background: #dcebe1;
 }
 
+.header-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid #dce5dc;
+  border-radius: 0.7rem;
+  color: #365747;
+  background: #fff;
+  font-size: 0.8rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.header-action-btn:hover {
+  border-color: #b7d0bc;
+  color: #1f6f5c;
+  background: #f2f7f2;
+}
+
 .apartment-hero,
 .workspace-card {
   border: 1px solid #e4eae3;
@@ -92,7 +79,7 @@
 }
 
 .apartment-hero {
-  margin: 1.1rem 0 0.85rem;
+  margin: 1rem 0 0.85rem;
   overflow: hidden;
   background: linear-gradient(115deg, #fff 58%, #edf5ef);
 }
@@ -100,7 +87,7 @@
 .apartment-hero .card-body {
   flex-direction: row;
   gap: 1rem;
-  padding: clamp(1rem, 3vw, 1.65rem);
+  padding: clamp(1rem, 3vw, 1.5rem);
 }
 
 .apartment-hero-icon {
@@ -125,7 +112,7 @@
 .apartment-identity h1 {
   margin: 0;
   color: #1d2925;
-  font-size: clamp(1.65rem, 4vw, 2.25rem);
+  font-size: clamp(1.55rem, 4vw, 2.2rem);
   font-weight: 700;
   letter-spacing: -0.06em;
   line-height: 1.1;
@@ -135,7 +122,7 @@
 .apartment-meta {
   flex-wrap: wrap;
   gap: 0.45rem 1rem;
-  margin-top: 0.55rem;
+  margin-top: 0.5rem;
   color: #68776e;
   font-size: 0.82rem;
 }
@@ -144,6 +131,117 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
+}
+
+.pinned-flat-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.35rem 0.45rem 0.35rem 0.7rem;
+  border: 1px solid #dce6dc;
+  border-radius: 0.75rem;
+  background: rgba(255, 255, 255, 0.9);
+}
+
+.pinned-flat-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex: 0 0 auto;
+  margin: 0;
+  color: #465d50;
+  font-size: 0.8rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.pinned-flat-label i {
+  color: #1f6f5c;
+}
+
+.pinned-flat-select {
+  flex: 1 1 auto;
+  min-width: 9.25rem;
+  border-color: #d6e2d8;
+  border-radius: 0.55rem;
+  background-color: #f8faf7;
+  color: #1d2925;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pinned-flat-select option {
+  background-color: #fff;
+  color: #1d2925;
+  font-weight: 500;
+}
+
+.pinned-flat-select option:checked {
+  background-color: #e8f1eb;
+  color: #165646;
+  font-weight: 700;
+}
+
+@supports (appearance: base-select) {
+  .pinned-flat-select,
+  .pinned-flat-select::picker(select) {
+    appearance: base-select;
+  }
+
+  .pinned-flat-select {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.35rem 0.65rem;
+    border: 1px solid #d6e2d8;
+    background-image: none;
+    transition: border-color 140ms ease, background-color 140ms ease;
+  }
+
+  .pinned-flat-select:hover {
+    border-color: #b4d7c8;
+    background-color: #f1f7f3;
+  }
+
+  .pinned-flat-select::picker-icon {
+    color: #1f6f5c;
+    font-size: 0.72rem;
+  }
+
+  .pinned-flat-select::picker(select) {
+    margin-top: 0.35rem;
+    padding: 0.3rem;
+    border: 1px solid #cfe0d4;
+    border-radius: 0.75rem;
+    background: #fff;
+    box-shadow: 0 12px 28px rgba(29, 41, 37, 0.14);
+  }
+
+  .pinned-flat-select option {
+    padding: 0.48rem 0.65rem;
+    border-radius: 0.5rem;
+    color: #1d2925;
+    font-size: 0.84rem;
+    font-weight: 550;
+    cursor: pointer;
+  }
+
+  .pinned-flat-select option:hover,
+  .pinned-flat-select option:focus-visible {
+    background-color: #f2f7f3;
+    color: #165646;
+  }
+
+  .pinned-flat-select option:checked {
+    background-color: #e8f1eb;
+    color: #165646;
+    font-weight: 700;
+  }
+
+  .pinned-flat-select option::checkmark {
+    color: #1f6f5c;
+  }
 }
 
 .monthly-card {
@@ -155,19 +253,13 @@
   padding: clamp(0.9rem, 2.5vw, 1.35rem);
 }
 
-.monthly-heading,
-.editor-heading,
-.category-editor-heading,
-.custom-columns-heading,
-.bill-heading {
+.monthly-heading {
   justify-content: space-between;
   gap: 0.8rem;
+  margin-bottom: 0.75rem;
 }
 
 .monthly-heading h2,
-.editor-heading h2,
-.section-heading h2,
-.bill-heading h2,
 .empty-bill-card h2,
 .unlock-card h2 {
   margin: 0;
@@ -177,13 +269,31 @@
   letter-spacing: -0.035em;
 }
 
-.monthly-heading .eyebrow,
-.editor-heading .eyebrow,
-.section-heading .eyebrow,
-.bill-heading .eyebrow {
+.monthly-heading .eyebrow {
   display: flex;
   align-items: center;
   gap: 0.35rem;
+}
+
+.month-step-btn {
+  width: 2.25rem;
+  height: 2.75rem;
+  flex: 0 0 auto;
+  border: 1px solid #e1e9e1;
+  border-radius: 0.65rem;
+  color: #365747;
+  background: #f4f8f4;
+}
+
+.month-step-btn:hover:not(:disabled) {
+  border-color: #b4d7c8;
+  color: #1f6f5c;
+  background: #eaf4ee;
+}
+
+.month-step-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
 }
 
 .monthly-actions {
@@ -193,8 +303,7 @@
 }
 
 .monthly-actions .btn,
-.unlock-card .btn,
-.save-bar .btn {
+.unlock-card .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -203,6 +312,117 @@
   border-radius: 0.7rem;
   font-size: 0.84rem;
   font-weight: 650;
+}
+
+.month-slider-bar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.month-scroll {
+  min-width: 0;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+}
+
+.month-year-tag {
+  flex: 0 0 auto;
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.45rem;
+  background: #eef3ee;
+  color: #4d6256;
+  font-size: 0.7rem;
+  font-weight: 750;
+  letter-spacing: 0.03em;
+}
+
+.month-pill {
+  display: inline-flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.1rem;
+  min-width: 4.4rem;
+  padding: 0.38rem 0.68rem;
+  border-radius: 0.7rem;
+  line-height: 1.2;
+  scroll-snap-align: center;
+}
+
+.month-pill-top {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.month-pill-amount {
+  font-size: 0.7rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.82;
+}
+
+.month-pill.btn-solid .month-pill-amount {
+  opacity: 0.95;
+}
+
+.month-dot {
+  width: 0.38rem;
+  height: 0.38rem;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.8;
+}
+
+.month-pill-preparable {
+  border-style: dashed !important;
+}
+
+.my-flat-card {
+  margin-bottom: 0.85rem;
+  border-color: #b4d7c8;
+  background: linear-gradient(120deg, #fff 55%, #edf6f0);
+}
+
+.my-flat-card h2 {
+  color: #23392f;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.my-flat-total {
+  color: #165646;
+  font-size: 1.3rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+}
+
+.my-flat-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.my-flat-group-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.7rem;
+  border: 1px solid #dce9df;
+  border-radius: 0.65rem;
+  background: #fff;
+  font-size: 0.82rem;
+  color: #40574a;
+}
+
+.my-flat-group-chip strong {
+  font-variant-numeric: tabular-nums;
 }
 
 .month-note {
@@ -229,8 +449,7 @@
   display: none;
 }
 
-.unlock-card,
-.editor-card {
+.unlock-card {
   margin-bottom: 0.85rem;
 }
 
@@ -241,366 +460,8 @@
   margin-bottom: 0.55rem;
 }
 
-.unlock-card h2 i,
-.editor-section h3 i,
-.custom-columns-heading h3 i,
-.payment-section h3 i,
-.comment-section h3 i,
-.monthly-comment h3 i {
+.unlock-card h2 i {
   color: #1f6f5c;
-}
-
-.editor-heading {
-  align-items: flex-start;
-  margin-bottom: 1rem;
-  padding-bottom: 0.85rem;
-  border-bottom: 1px solid #edf0eb;
-}
-
-.editor-heading > div {
-  min-width: 0;
-}
-
-.editor-heading > button {
-  flex: 0 0 auto;
-}
-
-.editor-section {
-  margin-bottom: 0.75rem;
-  padding: 0.9rem;
-  border: 1px solid #e6ebe4;
-  border-radius: 0.85rem;
-  background: #fbfcfa;
-}
-
-.expense-group-editor + .expense-group-editor {
-  margin-top: 1.25rem;
-  padding-top: 0.9rem;
-  border-top: 1px solid #e6ebe4;
-}
-
-.expense-group-heading {
-  margin: 0 0 0.65rem;
-  color: #293d32;
-  font-size: 1rem;
-  font-weight: 700;
-}
-
-.editor-section h3,
-.custom-columns-heading h3,
-.payment-section h3,
-.comment-section h3,
-.monthly-comment h3 {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  margin: 0 0 0.45rem;
-  color: #293d32;
-  font-size: 0.95rem;
-  font-weight: 700;
-}
-
-.meter-card-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  margin-bottom: 0.65rem;
-}
-
-.meter-card-heading h3 {
-  margin: 0;
-}
-
-.meter-help-toggle {
-  flex: 0 0 auto;
-  border-radius: 0.55rem;
-  color: #1f6f5c;
-  background: #eaf4ee;
-}
-
-.meter-help-toggle:hover {
-  background: #dcebe1;
-}
-
-.meter-help {
-  max-width: 68rem;
-  margin: 0 0 0.65rem;
-  line-height: 1.5;
-}
-
-.category-editor-heading {
-  align-items: flex-start;
-  margin-bottom: 0.7rem;
-}
-
-.category-editor-heading h3 {
-  margin: 0;
-  color: #293d32;
-  font-size: 1rem;
-  font-weight: 700;
-}
-
-.category-title-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.allocation-tag {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.2rem 0.55rem;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  font-size: 0.68rem;
-  font-weight: 650;
-  line-height: 1.35;
-  white-space: nowrap;
-}
-
-.allocation-tag-equal {
-  color: #165646;
-  border-color: #cfe4d8;
-  background: #eaf4ee;
-}
-
-.allocation-tag-manual {
-  color: #805a1c;
-  border-color: #f0dfb8;
-  background: #fbf3e2;
-}
-
-.allocation-tag-fixed {
-  color: #4b5c76;
-  border-color: #dce4ef;
-  background: #edf2f8;
-}
-
-.allocation-tag-usage {
-  color: #286286;
-  border-color: #cde2ed;
-  background: #eaf4f8;
-}
-
-.category-editor-heading .input-group {
-  width: min(14rem, 100%);
-  flex: 0 1 14rem;
-}
-
-.category-editor .table,
-.meter-card .table,
-.bill-table-wrap .table,
-.meter-summary-table {
-  margin-bottom: 0;
-  font-size: 0.84rem;
-}
-
-.category-editor .table thead,
-.meter-card .table thead,
-.bill-table-wrap .table thead,
-.meter-summary-table thead {
-  color: #65756c;
-  font-size: 0.73rem;
-}
-
-.custom-columns-heading {
-  margin: 1.2rem 0 0.65rem;
-}
-
-.custom-columns-heading h3 {
-  margin-bottom: 0.25rem;
-}
-
-.custom-column .d-flex {
-  align-items: center;
-}
-
-.custom-column .d-flex > input {
-  min-width: 0;
-}
-
-.payment-section {
-  margin-top: 1.2rem;
-}
-
-.payment-section h3 {
-  margin-bottom: 0.65rem;
-}
-
-.comment-section,
-.monthly-comment {
-  margin-top: 1.2rem;
-  padding: 0.9rem;
-  border: 1px solid #e6ebe4;
-  border-radius: 0.85rem;
-  background: #fbfcfa;
-}
-
-.comment-section textarea {
-  resize: vertical;
-  min-height: 6rem;
-  border-color: #dde5dd;
-  background: #fff;
-}
-
-.monthly-comment {
-  margin-bottom: 0;
-  background: #f7faf7;
-}
-
-.monthly-comment h3 {
-  margin: 0 0 0.45rem;
-  color: #293d32;
-  font-size: 0.95rem;
-  font-weight: 700;
-}
-
-.monthly-comment p {
-  margin: 0;
-  color: #40574a;
-  white-space: pre-wrap;
-  line-height: 1.55;
-}
-
-.payment-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.payment-list label {
-  border-color: #e1e9e1 !important;
-  background: #fbfcfa;
-  color: #40574a;
-  font-size: 0.82rem;
-  cursor: pointer;
-  transition: background-color 140ms ease, border-color 140ms ease;
-}
-
-.payment-list label:has(input:checked) {
-  border-color: #b4d7c8 !important;
-  background: #eaf4ee;
-  color: #165646;
-}
-
-.save-bar {
-  justify-content: flex-end;
-  margin-top: 1rem;
-}
-
-.section-heading {
-  gap: 0.7rem;
-  margin-bottom: 0.85rem;
-  justify-content: space-between;
-}
-
-.section-icon {
-  width: 2.5rem;
-  color: #1f6f5c;
-  background: #e8f1eb;
-  font-size: 1rem;
-}
-
-.summary-card {
-  height: 100%;
-  min-height: 7rem;
-  border: 1px solid #e5ebe4;
-  border-radius: 0.85rem;
-  background: #fbfcfa;
-}
-
-.summary-card-body {
-  display: flex;
-  height: 100%;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 0.55rem;
-  padding: 0.85rem;
-}
-
-.summary-card strong {
-  color: #263a30;
-  font-size: 1.08rem;
-  font-weight: 700;
-  letter-spacing: -0.025em;
-}
-
-.total-summary-card {
-  border-color: #cfe4d8;
-  background: #eaf4ee;
-}
-
-.total-summary-card strong {
-  color: #165646;
-  font-size: 1.2rem;
-}
-
-.flat-bill-card {
-  margin-bottom: 0;
-}
-
-.bill-heading {
-  margin-bottom: 0.85rem;
-}
-
-.bill-table-wrap {
-  border: 1px solid #e7ece6;
-  border-radius: 0.75rem;
-}
-
-.bill-table-wrap .table thead th,
-.meter-summary-table thead th {
-  background: #f7faf6;
-}
-
-.bill-table-wrap .table thead th:first-child,
-.bill-table-wrap .table tbody th[scope="row"] {
-  position: sticky;
-  left: 0;
-}
-
-.bill-table-wrap .table thead th:first-child {
-  z-index: 3;
-  background: #f7faf6;
-}
-
-.bill-table-wrap .table tbody th[scope="row"] {
-  z-index: 2;
-  background: #fff;
-}
-
-.meter-summary {
-  margin-top: 0.75rem;
-  margin-bottom: 0;
-  padding: 0.9rem;
-  border-color: #dce8df;
-  background: #f7faf7;
-}
-
-.meter-summary-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  margin-bottom: 0.75rem;
-}
-
-.meter-summary-heading h3 {
-  margin: 0;
-  font-size: 0.98rem;
-}
-
-.meter-usage {
-  display: inline-flex;
-  min-width: 2.75rem;
-  justify-content: center;
-  padding: 0.25rem 0.45rem;
-  border-radius: 999px;
-  color: #165646;
-  background: #eaf4ee;
-  font-weight: 650;
 }
 
 .empty-bill-card {
@@ -619,8 +480,7 @@
   margin-bottom: 0.4rem;
 }
 
-.admin-link:focus-visible,
-.payment-list label:focus-within {
+.admin-link:focus-visible {
   outline: 3px solid #6aa68a;
   outline-offset: 3px;
 }
@@ -628,40 +488,19 @@
 @media (max-width: 640px) {
   .admin-link,
   .monthly-actions .btn,
-  .unlock-card .btn,
-  .save-bar .btn {
-    min-height: 2.75rem;
-  }
-
-  .form-control,
-  .form-control-sm {
-    min-height: 2.75rem;
-    font-size: 1rem;
-  }
-
-  .payment-list label {
+  .unlock-card .btn {
     min-height: 2.75rem;
   }
 
   .apartment-container {
-    padding: 0.35rem 0.75rem 1.25rem;
-  }
-
-  .site-header {
-    min-height: 56px;
-  }
-
-  .admin-link {
-    padding: 0.42rem 0.6rem;
-    font-size: 0.77rem;
+    padding: 0.35rem 0.75rem 2.25rem;
   }
 
   .apartment-hero {
-    margin-top: 0.8rem;
+    margin-top: 0.75rem;
   }
 
   .apartment-hero .card-body {
-    align-items: center;
     gap: 0.75rem;
   }
 
@@ -671,18 +510,25 @@
     font-size: 1.1rem;
   }
 
-  .apartment-meta {
-    gap: 0.35rem 0.75rem;
-    font-size: 0.75rem;
+  .pinned-flat-picker {
+    width: 100%;
   }
 
-  .monthly-heading,
-  .editor-heading {
-    align-items: flex-start;
+  .pinned-flat-select {
+    min-width: 0;
+  }
+
+  .month-slider-bar {
+    gap: 0.3rem;
+  }
+
+  .month-step-btn {
+    width: 2rem;
   }
 
   .monthly-heading {
     flex-direction: column;
+    align-items: flex-start;
   }
 
   .monthly-actions {
@@ -695,57 +541,6 @@
     width: 100%;
   }
 
-  .month-note {
-    font-size: 0.73rem;
-  }
-
-  .editor-section {
-    padding: 0.7rem;
-  }
-
-  .category-editor-heading {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .category-editor-heading .input-group {
-    width: 100%;
-    flex-basis: auto;
-  }
-
-  .custom-column .d-flex {
-    flex-wrap: wrap;
-  }
-
-  .custom-column .d-flex > button {
-    flex: 0 0 auto;
-  }
-
-  .save-bar .btn {
-    width: 100%;
-  }
-
-  .summary-card {
-    min-height: 6rem;
-  }
-
-  .summary-card-body {
-    padding: 0.7rem;
-  }
-
-  .bill-heading {
-    align-items: flex-start;
-    flex-wrap: wrap;
-  }
-
-  .meter-summary {
-    padding: 0.7rem;
-  }
-
-  .meter-summary-heading {
-    align-items: flex-start;
-  }
-
   .unlock-card .row .col-auto {
     flex: 1 1 auto;
   }
@@ -756,18 +551,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .apartment-page *,
-  .apartment-page *::before,
-  .apartment-page *::after {
+  .apartment-page * {
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
-  }
-}
-
-@media (max-width: 359px) {
-  .custom-column .row > .col-6 {
-    width: 100%;
-    max-width: 100%;
-    flex: 0 0 100%;
   }
 }

@@ -1,0 +1,143 @@
+<section class="card surface-card workspace-card summary-panel">
+  <div class="card-body">
+    <div class="section-heading">
+      <span class="section-icon"><i class="bi bi-receipt" aria-hidden="true"></i></span>
+      <div class="section-heading-top">
+        <p class="eyebrow">MONTHLY BREAKDOWN</p>
+        <button
+          class="btn btn-outline theme-secondary btn-sm summary-pdf-btn no-print"
+          type="button"
+          (click)="sharePdfClicked.emit()"
+          aria-label="Share monthly bill as PDF"
+          title="Share as PDF"
+        >
+          <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>
+          <span>Share</span>
+        </button>
+      </div>
+      <div class="section-heading-bottom">
+        <h2>Expense summary</h2>
+      </div>
+    </div>
+
+    @if (monthDelta() || collectionStats()) {
+      <div class="summary-badges mb-3">
+        @if (monthDelta(); as delta) {
+          @if (delta.deltaCents !== 0) {
+            <span
+              class="summary-stat-badge"
+              [class.stat-badge-up]="delta.deltaCents > 0"
+              [class.stat-badge-down]="delta.deltaCents < 0"
+              [attr.aria-label]="
+                (delta.deltaCents > 0 ? 'Increased by ' : 'Decreased by ')
+                  + formatMoney()(delta.deltaCents < 0 ? -delta.deltaCents : delta.deltaCents)
+                  + ' compared to '
+                  + formatMonthShort()(delta.previousMonth)
+              "
+            >
+              <i
+                class="bi"
+                [class.bi-graph-up-arrow]="delta.deltaCents > 0"
+                [class.bi-graph-down-arrow]="delta.deltaCents < 0"
+                aria-hidden="true"
+              ></i>
+              <span>
+                {{ formatMoney()(delta.deltaCents < 0 ? -delta.deltaCents : delta.deltaCents) }}
+                vs {{ formatMonthShort()(delta.previousMonth) }}
+              </span>
+            </span>
+          }
+        }
+        @if (collectionStats(); as stats) {
+          <span
+            class="summary-stat-badge"
+            [class.stat-badge-paid]="stats.paidCount === stats.totalHouses"
+            [class.stat-badge-neutral]="stats.paidCount < stats.totalHouses"
+            [attr.aria-label]="stats.paidCount + ' of ' + stats.totalHouses + ' flats paid'"
+          >
+            <i class="bi bi-check2-circle" aria-hidden="true"></i>
+            <span>{{ stats.paidCount }}/{{ stats.totalHouses }} flats</span>
+          </span>
+          <span
+            class="summary-stat-badge"
+            [class.stat-badge-pending]="stats.pendingCents > 0"
+            [class.stat-badge-paid]="stats.pendingCents === 0"
+            [attr.aria-label]="
+              'Pending ' + formatMoney()(stats.pendingCents) + ' of ' + formatMoney()(stats.totalCents)
+            "
+          >
+            <i class="bi bi-cash-stack" aria-hidden="true"></i>
+            <span>{{ formatMoney()(stats.pendingCents) }} / {{ formatMoney()(stats.totalCents) }} pending</span>
+          </span>
+        }
+      </div>
+    }
+
+    <div class="row g-2 md:g-3">
+      @for (group of summaryGroups(); track group.key) {
+        <div class="col-6 md:col-4 xl:col-3">
+          <div class="summary-card">
+            <div class="summary-card-body">
+              <span class="small fg-secondary">{{ group.label }}</span>
+              <strong class="text-lg fw-semibold">{{ formatMoney()(group.totalCents) }}</strong>
+              @if (group.categories.length > 1 || group.customColumns.length > 0 || hasCategoryBreakdown(group.categories)) {
+                <div class="small fg-secondary">
+                  @for (category of group.categories; track category.id) {
+                    @let breakdown = categoryBreakdownFn()(bill(), category.id);
+                    <div>
+                      {{ category.label }}:
+                      {{ formatMoney()(categoryTotalFn()(bill(), category.id)) }}
+                      @if (breakdown) {
+                        <span class="breakdown-formula">({{ breakdown }})</span>
+                      }
+                    </div>
+                  }
+                  @for (column of group.customColumns; track column.id) {
+                    <div>
+                      {{ column.label }}:
+                      {{ formatMoney()(customColumnTotalFn()(column)) }}
+                    </div>
+                  }
+                </div>
+              }
+              @let meterSummary = groupMeterSummaryFn()(bill(), group.categories);
+              @if (meterSummary) {
+                <div class="small fg-secondary">
+                  <div>
+                    Total units: {{ meterSummary.totalUnits.toFixed(2) }}
+                    {{ meterSummary.unitLabel }}
+                  </div>
+                  <div>
+                    Per unit:
+                    @if (meterSummary.unitPriceCents === null) {
+                      —
+                    } @else {
+                      {{ formatMoney()(meterSummary.unitPriceCents) }} / {{ meterSummary.unitLabel }}
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          </div>
+        </div>
+      }
+      <div class="col-6 md:col-4 xl:col-3">
+        <div class="summary-card total-summary-card">
+          <div class="summary-card-body">
+            <span class="small fg-primary">Total maintenance</span>
+            <strong class="text-lg fw-bold fg-emphasis-primary">{{
+              formatMoney()(maintenanceTotalCents())
+            }}</strong>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    @if (bill().comment?.trim()) {
+      <div class="monthly-comment">
+        <h3><i class="bi bi-chat-left-text" aria-hidden="true"></i> Monthly comments</h3>
+        <p>{{ bill().comment }}</p>
+      </div>
+    }
+  </div>
+</section>

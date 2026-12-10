@@ -37,6 +37,16 @@ export interface ChargeCategory {
   group: string;
   fixedAmountCents: number;
   usageUnit: string;
+  useQuantityRate?: boolean;
+}
+
+export function isQuantityRateCategory(category: ChargeCategory): boolean {
+  return category.useQuantityRate ?? (category.id === 'tankers' || /\btankers?\b/i.test(category.label));
+}
+
+export interface RateQuantityItem {
+  quantity: number;
+  unitCostCents: number;
 }
 
 export interface Apartment {
@@ -58,6 +68,7 @@ export interface MonthlyBill {
   totalsCents: Record<string, number>;
   usage: Record<string, Record<string, number>>;
   meterReadings?: Record<string, Record<string, { previous: number; current: number }>>;
+  itemizedRates?: Record<string, RateQuantityItem[]>;
   paid: Record<string, boolean>;
   customColumns: Array<{
     id: string;

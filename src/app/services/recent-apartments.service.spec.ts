@@ -49,4 +49,18 @@ describe('recent apartments', () => {
       { id: 'kept', name: 'Kept apartment' },
     ]);
   });
+
+  it('persists optional location and flat count metadata when provided', () => {
+    const recentApartments = new RecentApartmentsService();
+    recentApartments.recordVisit({
+      id: 'maple',
+      name: 'Maple Residency',
+      location: 'Indiranagar',
+      flatCount: 12,
+    });
+
+    expect(new RecentApartmentsService().items()).toEqual([
+      { id: 'maple', name: 'Maple Residency', location: 'Indiranagar', flatCount: 12 },
+    ]);
+  });
 });

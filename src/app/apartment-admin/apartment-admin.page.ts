@@ -1,4 +1,4 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
@@ -9,9 +9,12 @@ import {
   DEFAULT_EXPENSE_GROUPS,
   House,
   isExpenseGroup,
+  isQuantityRateCategory,
 } from '../models/models';
 import { DataService } from '../services/data.service';
 import { currentMonthId, isValidMonthId } from '../services/month-utils';
+import { ConfirmDialogComponent } from '../shared/confirm-dialog/confirm-dialog.component';
+import { SiteHeaderComponent } from '../shared/site-header/site-header.component';
 import { ToastComponent } from '../toast/toast.component';
 
 export type HouseNumberOrder = 'floor' | 'position';
@@ -61,14 +64,23 @@ export function generateHouseNumbersForFloors(
   return numbers;
 }
 
+interface PendingConfirm {
+  title: string;
+  message: string;
+  confirmLabel: string;
+  destructive: boolean;
+  action: () => void | Promise<void>;
+}
+
 @Component({
   selector: 'app-apartment-admin-page',
-  imports: [FormsModule, RouterLink, ToastComponent],
+  imports: [FormsModule, RouterLink, SiteHeaderComponent, ConfirmDialogComponent, ToastComponent],
   templateUrl: './apartment-admin.page.html',
   styleUrl: './apartment-admin.page.scss',
 })
 export class ApartmentAdminPage implements OnInit {
   protected readonly defaultGroups = DEFAULT_EXPENSE_GROUPS;
+  protected readonly isQuantityRateCategory = isQuantityRateCategory;
   protected readonly apartment = signal<Apartment | null>(null);
   protected readonly groups = signal<ExpenseGroup[]>([]);
   protected readonly categories = signal<ChargeCategory[]>([]);
@@ -76,6 +88,10 @@ export class ApartmentAdminPage implements OnInit {
   protected readonly saving = signal(false);
   protected readonly error = signal('');
   protected readonly notice = signal('');
+  protected readonly createdToken = signal('');
+  protected readonly detailsDirty = signal(false);
+  protected readonly billingDirty = signal(false);
+  protected readonly pendingConfirm = signal<PendingConfirm | null>(null);
 
   protected name = '';
   protected location = '';
@@ -87,6 +103,8 @@ export class ApartmentAdminPage implements OnInit {
   protected includeGroundFloor = false;
   protected generateAcrossFloors = true;
 
+  private readonly confirmDialog = viewChild(ConfirmDialogComponent);
+
   constructor(
     private readonly route: ActivatedRoute,
     private readonly router: Router,
@@ -94,6 +112,12 @@ export class ApartmentAdminPage implements OnInit {
   ) {
     this.maxStartMonth = currentMonthId();
     this.startMonth = this.maxStartMonth;
+    const navState = this.router.getCurrentNavigation()?.extras.state as
+      | { createdToken?: string }
+      | undefined;
+    if (navState?.createdToken) {
+      this.createdToken.set(navState.createdToken);
+    }
   }
 
   protected get isCreateMode(): boolean {
@@ -119,6 +143,36 @@ export class ApartmentAdminPage implements OnInit {
     }
   }
 
+  protected markDetailsDirty(): void {
+    this.detailsDirty.set(true);
+  }
+
+  protected navigateBackToPortfolio(event: Event): void {
+    if (!this.detailsDirty() && !this.billingDirty()) {
+      return;
+    }
+    event.preventDefault();
+    this.openConfirm({
+      title: 'Discard unsaved changes?',
+      message: 'You have unsaved changes on this page. Leaving now will discard them.',
+      confirmLabel: 'Discard changes',
+      destructive: true,
+      action: () => {
+        this.detailsDirty.set(false);
+        this.billingDirty.set(false);
+        void this.router.navigate(['/admin']);
+      },
+    });
+  }
+
+  protected async submitDetailsForm(): Promise<void> {
+    if (this.isCreateMode) {
+      await this.createApartment();
+    } else {
+      await this.saveApartment();
+    }
+  }
+
   protected async createApartment(): Promise<void> {
     this.error.set('');
     this.notice.set('');
@@ -141,13 +195,16 @@ export class ApartmentAdminPage implements OnInit {
 
     this.saving.set(true);
     try {
-      await this.data.createApartment({
+      const created = await this.data.createApartment({
         name: this.name,
         location: this.location,
         startMonth: this.startMonth,
         houses,
       });
-      await this.router.navigate(['/admin']);
+      this.detailsDirty.set(false);
+      await this.router.navigate(['/admin/apartments', created.apartmentId], {
+        state: { createdToken: created.editorToken },
+      });
     } catch (error) {
       this.showError('Could not create the apartment.', error);
     } finally {
@@ -198,6 +255,7 @@ export class ApartmentAdminPage implements OnInit {
         startMonth: this.startMonth,
         houses,
       });
+      this.detailsDirty.set(false);
       this.notice.set(`Apartment details saved for ${this.name.trim()}.`);
     } catch (error) {
       this.showError('Could not save apartment details.', error);
@@ -208,10 +266,37 @@ export class ApartmentAdminPage implements OnInit {
 
   protected addHouse(): void {
     this.houses = [...this.houses, { id: crypto.randomUUID(), number: '' }];
+    this.detailsDirty.set(true);
   }
 
   protected removeHouse(houseId: string): void {
     this.houses = this.houses.filter((house) => house.id !== houseId);
+    this.detailsDirty.set(true);
+  }
+
+  protected moveHouse(index: number, delta: -1 | 1): void {
+    const target = index + delta;
+    if (target < 0 || target >= this.houses.length) {
+      return;
+    }
+    const copy = this.houses.slice();
+    [copy[index], copy[target]] = [copy[target], copy[index]];
+    this.houses = copy;
+    this.detailsDirty.set(true);
+  }
+
+  protected requestGenerateHouses(): void {
+    if (!this.isCreateMode && this.houses.length > 0) {
+      this.openConfirm({
+        title: 'Replace existing flat list?',
+        message: 'Generating flat numbers replaces the current list. Flats whose numbers change will get new IDs and may no longer match older bill rows.',
+        confirmLabel: 'Replace flats',
+        destructive: true,
+        action: () => this.generateHouses(),
+      });
+      return;
+    }
+    this.generateHouses();
   }
 
   protected generateHouses(): void {
@@ -230,6 +315,7 @@ export class ApartmentAdminPage implements OnInit {
         id: existingByNumber.get(number.toLowerCase())?.id ?? crypto.randomUUID(),
         number,
       }));
+      this.detailsDirty.set(true);
     } catch (error) {
       this.error.set(error instanceof Error ? error.message : 'Could not generate house numbers.');
     }
@@ -279,6 +365,7 @@ export class ApartmentAdminPage implements OnInit {
       this.groups.set(savedGroups);
       this.categories.set(savedCategories);
       this.apartment.set({ ...apartment, groups: savedGroups, categories: savedCategories });
+      this.billingDirty.set(false);
       this.notice.set(`Billing setup saved for ${apartment.name}.`);
     } catch (error) {
       this.showError('Could not save billing setup.', error);
@@ -299,12 +386,14 @@ export class ApartmentAdminPage implements OnInit {
     this.groups.update((groups) => groups.map(
       (group) => group.id === groupId ? { ...group, label } : group,
     ));
+    this.billingDirty.set(true);
   }
 
   protected updateGroupAllocation(groupId: string, allocation: AllocationMethod): void {
     this.groups.update((groups) => groups.map(
       (group) => group.id === groupId ? { ...group, allocation } : group,
     ));
+    this.billingDirty.set(true);
   }
 
   protected addGroup(): void {
@@ -312,6 +401,27 @@ export class ApartmentAdminPage implements OnInit {
       ...groups,
       { id: crypto.randomUUID(), label: '', allocation: 'equal' },
     ]);
+    this.billingDirty.set(true);
+  }
+
+  protected requestRemoveGroup(group: ExpenseGroup): void {
+    if (this.isDefaultGroup(group.id)) {
+      return;
+    }
+    const groupCategories = this.categoriesForGroup(group.id);
+    if (groupCategories.length === 0) {
+      this.removeGroup(group.id);
+      return;
+    }
+    const fallbackGroup = this.groups().find((candidate) => candidate.id === 'others')
+      ?? this.groups().find((candidate) => candidate.id !== group.id);
+    this.openConfirm({
+      title: `Remove ${group.label || 'custom group'}?`,
+      message: `${groupCategories.length} expense(s) in this group will be moved to ${fallbackGroup?.label ?? 'Others'}.`,
+      confirmLabel: 'Remove group',
+      destructive: true,
+      action: () => this.removeGroup(group.id, fallbackGroup?.id),
+    });
   }
 
   protected isDefaultGroup(groupId: string): boolean {
@@ -329,6 +439,7 @@ export class ApartmentAdminPage implements OnInit {
         usageUnit: '',
       },
     ]);
+    this.billingDirty.set(true);
   }
 
   protected updateCategoryGroup(categoryId: string, groupId: string): void {
@@ -337,6 +448,28 @@ export class ApartmentAdminPage implements OnInit {
 
   protected removeCategory(categoryId: string): void {
     this.categories.update((categories) => categories.filter((category) => category.id !== categoryId));
+    this.billingDirty.set(true);
+  }
+
+  protected moveCategory(groupId: string, categoryId: string, delta: -1 | 1): void {
+    const groupCategories = this.categoriesForGroup(groupId);
+    const localIndex = groupCategories.findIndex((category) => category.id === categoryId);
+    const targetLocalIndex = localIndex + delta;
+    if (localIndex < 0 || targetLocalIndex < 0 || targetLocalIndex >= groupCategories.length) {
+      return;
+    }
+
+    const swapPartner = groupCategories[targetLocalIndex];
+    this.categories.update((categories) => {
+      const next = categories.slice();
+      const firstIndex = next.findIndex((category) => category.id === categoryId);
+      const secondIndex = next.findIndex((category) => category.id === swapPartner.id);
+      if (firstIndex >= 0 && secondIndex >= 0) {
+        [next[firstIndex], next[secondIndex]] = [next[secondIndex], next[firstIndex]];
+      }
+      return next;
+    });
+    this.billingDirty.set(true);
   }
 
   protected updateFixedAmount(categoryId: string, amount: string): void {
@@ -353,7 +486,78 @@ export class ApartmentAdminPage implements OnInit {
     this.updateCategory(categoryId, (category) => ({ ...category, usageUnit: unit }));
   }
 
-  protected async rotateToken(): Promise<void> {
+  protected updateUseQuantityRate(categoryId: string, useQuantityRate: boolean): void {
+    this.updateCategory(categoryId, (category) => ({ ...category, useQuantityRate }));
+  }
+
+  protected requestRotateToken(): void {
+    const apartment = this.apartment();
+    if (!apartment) {
+      return;
+    }
+    this.openConfirm({
+      title: 'Rotate editor access code?',
+      message: `This will immediately invalidate the current editor access code for ${apartment.name} and issue a new one.`,
+      confirmLabel: 'Rotate code',
+      destructive: true,
+      action: () => this.rotateToken(),
+    });
+  }
+
+  protected requestDeleteApartment(): void {
+    const apartment = this.apartment();
+    if (!apartment) {
+      return;
+    }
+    this.openConfirm({
+      title: `Delete ${apartment.name}?`,
+      message: 'This permanently deletes the apartment, all saved monthly bills, and its editor access codes. This cannot be undone.',
+      confirmLabel: 'Delete apartment',
+      destructive: true,
+      action: () => this.deleteApartment(),
+    });
+  }
+
+  protected copyResidentLink(apartmentId: string): void {
+    const url = `${window.location.origin}/${apartmentId}`;
+    this.copyText(url, 'Resident link copied.');
+  }
+
+  protected copyCreatedToken(): void {
+    const token = this.createdToken();
+    if (!token) {
+      return;
+    }
+    this.copyText(token, 'Editor access code copied. Store it safely.');
+  }
+
+  protected moneyInput(cents: number): string {
+    return (cents / 100).toFixed(2);
+  }
+
+  protected async onConfirmed(): Promise<void> {
+    const current = this.pendingConfirm();
+    this.pendingConfirm.set(null);
+    if (current) {
+      await current.action();
+    }
+  }
+
+  protected onConfirmCancelled(): void {
+    this.pendingConfirm.set(null);
+  }
+
+  private removeGroup(groupId: string, fallbackGroupId?: string): void {
+    if (fallbackGroupId) {
+      this.categories.update((categories) => categories.map(
+        (category) => category.group === groupId ? { ...category, group: fallbackGroupId } : category,
+      ));
+    }
+    this.groups.update((groups) => groups.filter((group) => group.id !== groupId));
+    this.billingDirty.set(true);
+  }
+
+  private async rotateToken(): Promise<void> {
     const apartment = this.apartment();
     if (!apartment) {
       return;
@@ -363,8 +567,9 @@ export class ApartmentAdminPage implements OnInit {
     this.notice.set('');
     this.saving.set(true);
     try {
-      await this.data.rotateEditorToken(apartment.id);
-      this.notice.set('Access code rotated. Return to the portfolio to view or copy the new code.');
+      const nextToken = await this.data.rotateEditorToken(apartment.id);
+      this.createdToken.set(nextToken);
+      this.notice.set('Access code rotated. Copy the new code below or return to the portfolio.');
     } catch (error) {
       this.showError('Could not rotate the access code.', error);
     } finally {
@@ -372,8 +577,41 @@ export class ApartmentAdminPage implements OnInit {
     }
   }
 
-  protected moneyInput(cents: number): string {
-    return (cents / 100).toFixed(2);
+  private async deleteApartment(): Promise<void> {
+    const apartment = this.apartment();
+    if (!apartment) {
+      return;
+    }
+
+    this.error.set('');
+    this.notice.set('');
+    this.saving.set(true);
+    try {
+      await this.data.deleteApartment(apartment.id);
+      this.detailsDirty.set(false);
+      this.billingDirty.set(false);
+      await this.router.navigate(['/admin']);
+    } catch (error) {
+      this.showError('Could not delete the apartment.', error);
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  private openConfirm(config: PendingConfirm): void {
+    this.pendingConfirm.set(config);
+    queueMicrotask(() => this.confirmDialog()?.open());
+  }
+
+  private copyText(text: string, successMessage: string): void {
+    if (!navigator.clipboard) {
+      this.error.set('Clipboard access is unavailable in this browser.');
+      return;
+    }
+    void navigator.clipboard.writeText(text).then(
+      () => this.notice.set(successMessage),
+      (error: unknown) => this.showError('Could not copy to clipboard.', error),
+    );
   }
 
   private isStartMonthValid(): boolean {
@@ -387,6 +625,7 @@ export class ApartmentAdminPage implements OnInit {
     this.categories.update((categories) => categories.map(
       (category) => category.id === categoryId ? update(category) : category,
     ));
+    this.billingDirty.set(true);
   }
 
   private async loadApartment(apartmentId: string): Promise<void> {
@@ -412,6 +651,8 @@ export class ApartmentAdminPage implements OnInit {
       this.location = apartment.location;
       this.startMonth = startMonth;
       this.houses = apartment.houses.map((house) => ({ ...house }));
+      this.detailsDirty.set(false);
+      this.billingDirty.set(false);
     } catch (error) {
       this.showError('Could not load the apartment.', error);
     } finally {

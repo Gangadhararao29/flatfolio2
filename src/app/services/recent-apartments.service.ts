@@ -3,6 +3,8 @@ import { Injectable, signal } from '@angular/core';
 export interface RecentlyViewedApartment {
   id: string;
   name: string;
+  location?: string;
+  flatCount?: number;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -17,8 +19,14 @@ export class RecentApartmentsService {
   }
 
   recordVisit(apartment: RecentlyViewedApartment): void {
+    const entry: RecentlyViewedApartment = {
+      id: apartment.id,
+      name: apartment.name,
+      ...(apartment.location ? { location: apartment.location } : {}),
+      ...(typeof apartment.flatCount === 'number' ? { flatCount: apartment.flatCount } : {}),
+    };
     const updatedItems = [
-      apartment,
+      entry,
       ...this.itemsSignal().filter((item) => item.id !== apartment.id),
     ];
 
@@ -67,12 +75,21 @@ export class RecentApartmentsService {
         const record = item as Record<string, unknown>;
         const id = typeof record['id'] === 'string' ? record['id'].trim() : '';
         const name = typeof record['name'] === 'string' ? record['name'].trim() : '';
+        const location = typeof record['location'] === 'string' ? record['location'].trim() : '';
+        const flatCount = typeof record['flatCount'] === 'number' && Number.isFinite(record['flatCount'])
+          ? record['flatCount']
+          : undefined;
         if (!id || !name || seenIds.has(id)) {
           return [];
         }
 
         seenIds.add(id);
-        return [{ id, name }];
+        return [{
+          id,
+          name,
+          ...(location ? { location } : {}),
+          ...(flatCount !== undefined ? { flatCount } : {}),
+        }];
       });
     } catch (error) {
       console.error('Could not read recently viewed apartments.', error);

@@ -1,0 +1,27 @@
+<dialog #dialogEl class="ff-dialog" [attr.aria-labelledby]="titleId" closedby="closerequest" (close)="onClose()">
+  <div class="ff-dialog-body">
+    <div class="ff-dialog-header">
+      <span class="ff-dialog-icon" [class.ff-dialog-icon-danger]="destructive()" aria-hidden="true">
+        <i class="bi" [class.bi-exclamation-triangle-fill]="destructive()" [class.bi-question-circle-fill]="!destructive()"></i>
+      </span>
+      <div>
+        <h1 [id]="titleId" class="ff-dialog-title">{{ title() }}</h1>
+        <p class="ff-dialog-message">{{ message() }}</p>
+      </div>
+    </div>
+    <form class="ff-dialog-actions" method="dialog">
+      <button class="btn btn-outline theme-secondary" type="submit" value="cancel" autofocus>
+        {{ cancelLabel() }}
+      </button>
+      <button
+        class="btn btn-solid"
+        [class.theme-danger]="destructive()"
+        [class.theme-primary]="!destructive()"
+        type="submit"
+        value="confirm"
+      >
+        {{ confirmLabel() }}
+      </button>
+    </form>
+  </div>
+</dialog>

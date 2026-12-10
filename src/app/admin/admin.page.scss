@@ -13,9 +13,6 @@
   max-width: 1080px;
 }
 
-.admin-header,
-.header-actions,
-.brand-link,
 .admin-user,
 .admin-avatar,
 .signout-button,
@@ -30,26 +27,6 @@
   align-items: center;
 }
 
-.admin-header {
-  min-height: 72px;
-  justify-content: space-between;
-  border-bottom: 1px solid rgba(29, 41, 37, 0.1);
-}
-
-.header-actions {
-  gap: 0.6rem;
-}
-
-.brand-link {
-  gap: 0.65rem;
-  color: #173c31;
-  font-size: 1.25rem;
-  font-weight: 750;
-  letter-spacing: -0.06em;
-  text-decoration: none;
-}
-
-.brand-mark,
 .admin-avatar,
 .login-icon,
 .portfolio-icon,
@@ -58,15 +35,6 @@
   display: grid;
   flex: 0 0 auto;
   place-items: center;
-}
-
-.brand-mark {
-  width: 2.35rem;
-  aspect-ratio: 1;
-  border-radius: 0.8rem;
-  color: #fff;
-  background: #1f6f5c;
-  font-size: 1.08rem;
 }
 
 .admin-user {
@@ -226,6 +194,36 @@
 
 .portfolio {
   padding: 2.5rem 0 3rem;
+}
+
+.portfolio-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.7rem;
+  margin-bottom: 1rem;
+}
+
+.stat-pill {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.75rem 0.95rem;
+  border: 1px solid #e6ebe4;
+  border-radius: 0.85rem;
+  background: #fff;
+}
+
+.stat-label {
+  color: #68776e;
+  font-size: 0.72rem;
+  font-weight: 650;
+}
+
+.stat-pill strong {
+  color: #173c31;
+  font-size: 1.2rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .page-heading {
@@ -531,6 +529,19 @@
 
   .portfolio-icon {
     display: none;
+  }
+
+  .portfolio-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.45rem;
+  }
+
+  .stat-pill {
+    padding: 0.55rem 0.65rem;
+  }
+
+  .stat-pill strong {
+    font-size: 1rem;
   }
 
   .admin-toolbar {

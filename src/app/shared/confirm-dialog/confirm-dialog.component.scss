@@ -1,0 +1,93 @@
+.ff-dialog {
+  width: min(28rem, calc(100vw - 2rem));
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--ff-border, #e4eae3);
+  border-radius: 1rem;
+  color: var(--ff-ink, #1d2925);
+  background: var(--ff-surface, #fff);
+  box-shadow: 0 24px 64px rgba(20, 38, 30, 0.24);
+}
+
+.ff-dialog[open] {
+  display: block;
+}
+
+.ff-dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgba(20, 35, 29, 0.45);
+  backdrop-filter: blur(2px);
+}
+
+.ff-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+.ff-dialog-body {
+  padding: 1.35rem;
+}
+
+.ff-dialog-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.9rem;
+}
+
+.ff-dialog-icon {
+  display: grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 0.75rem;
+  color: var(--ff-accent, #1f6f5c);
+  background: var(--ff-accent-soft, #e8f1eb);
+  font-size: 1.15rem;
+}
+
+.ff-dialog-icon-danger {
+  color: #a63c32;
+  background: #fcecea;
+}
+
+.ff-dialog-title {
+  margin: 0 0 0.4rem;
+  color: var(--ff-ink, #1d2925);
+  font-size: 1.08rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.ff-dialog-message {
+  margin: 0;
+  color: var(--ff-muted, #68776e);
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
+.ff-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.55rem;
+  margin-top: 1.25rem;
+}
+
+.ff-dialog-actions .btn {
+  min-height: 2.5rem;
+  border-radius: 0.7rem;
+  font-size: 0.86rem;
+  font-weight: 650;
+}
+
+@media (max-width: 480px) {
+  .ff-dialog-actions {
+    flex-direction: column-reverse;
+  }
+
+  .ff-dialog-actions .btn {
+    width: 100%;
+    min-height: 2.75rem;
+  }
+}

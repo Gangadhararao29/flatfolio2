@@ -1,0 +1,603 @@
+<section class="card surface-card workspace-card editor-card">
+  <div class="card-body">
+    <div class="editor-heading">
+      <div>
+        <p class="eyebrow">
+          <i class="bi bi-pencil-square" aria-hidden="true"></i>
+          {{ isAdminDirectEdit() ? 'ADMIN DIRECT EDIT' : 'EDIT MONTHLY BILL' }}
+        </p>
+        <h2>Update {{ monthLabel() }}</h2>
+        <p class="fg-secondary mb-0">Changes apply only to the selected month.</p>
+        @if (isNewBill()) {
+          <p class="small fg-secondary mb-0 mt-1">
+            Expense amounts and month-only columns are copied from the latest earlier bill.
+            Water readings follow their separate carry-forward logic; payment statuses start unpaid.
+          </p>
+        }
+      </div>
+      <button
+        class="btn btn-outline theme-secondary btn-sm"
+        type="button"
+        (click)="cancelClicked.emit()"
+      >
+        <i class="bi bi-x-lg" aria-hidden="true"></i>
+        Cancel
+      </button>
+    </div>
+
+    <div class="editor-tabs" role="tablist" aria-label="Jump to editor section">
+      <button
+        type="button"
+        role="tab"
+        class="editor-tab-btn"
+        [attr.aria-selected]="activeSection() === 'all'"
+        [class.editor-tab-active]="activeSection() === 'all'"
+        (click)="activeSection.set('all')"
+      >
+        All
+      </button>
+      @for (group of expenseGroups(); track group.id) {
+        <button
+          type="button"
+          role="tab"
+          class="editor-tab-btn"
+          [attr.aria-selected]="activeSection() === group.id"
+          [class.editor-tab-active]="activeSection() === group.id"
+          (click)="activeSection.set(group.id)"
+        >
+          {{ group.label }}
+        </button>
+      }
+      <button
+        type="button"
+        role="tab"
+        class="editor-tab-btn"
+        [attr.aria-selected]="activeSection() === 'payments'"
+        [class.editor-tab-active]="activeSection() === 'payments'"
+        (click)="activeSection.set('payments')"
+      >
+        Payments
+      </button>
+    </div>
+
+    @for (expenseGroup of expenseGroups(); track expenseGroup.id) {
+      @if (showExpenseGroup(expenseGroup.id)) {
+        <section class="expense-group-editor">
+          <h3 class="expense-group-heading">{{ expenseGroup.label }}</h3>
+          @if (expenseGroup.id === 'water') {
+            @for (group of meterGroups(); track group.key) {
+              <div class="editor-section meter-card">
+                <div class="meter-card-heading">
+                  <h3><i class="bi bi-speedometer2" aria-hidden="true"></i>{{ group.label }} meter readings</h3>
+                  <button
+                    class="icon-button meter-help-toggle"
+                    type="button"
+                    [attr.aria-expanded]="expandedMeterHelp().has(group.key)"
+                    [attr.aria-controls]="'meter-help-' + $index"
+                    [attr.aria-label]="
+                      (expandedMeterHelp().has(group.key) ? 'Hide ' : 'Show ')
+                        + group.label + ' meter reading help'
+                    "
+                    [attr.title]="
+                      (expandedMeterHelp().has(group.key) ? 'Hide ' : 'Show ')
+                        + group.label + ' meter reading help'
+                    "
+                    (click)="toggleMeterHelpClicked.emit(group.key)"
+                  >
+                    <i class="bi bi-info-circle" aria-hidden="true"></i>
+                  </button>
+                </div>
+                <p
+                  class="small fg-secondary meter-help"
+                  [hidden]="!expandedMeterHelp().has(group.key)"
+                  [attr.id]="'meter-help-' + $index"
+                >
+                  Usage is calculated as current minus previous reading and shared by usage-based
+                  labels in this group. Previous readings use the latest earlier bill when available;
+                  otherwise they start at zero. For next month, reopening the bill refreshes previous
+                  readings from the latest saved month.
+                </p>
+                <div class="table-responsive editor-table-wrap" tabindex="0" role="region" [attr.aria-label]="group.label + ' meter readings'">
+                  <table class="table table-sm align-middle mb-0 editor-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Flat</th>
+                        <th scope="col">Previous reading</th>
+                        <th scope="col">Current reading</th>
+                        <th scope="col">Usage</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (house of apartment().houses; track house.id) {
+                        @let rowError = meterRowErrorFn()(group.key, house.id);
+                        <tr [class.meter-row-invalid]="rowError">
+                          <th scope="row">{{ house.number }}</th>
+                          <td>
+                            <input
+                              class="form-control form-control-sm"
+                              type="number"
+                              inputmode="decimal"
+                              min="0"
+                              step="any"
+                              [attr.aria-label]="group.label + ' previous reading for flat ' + house.number"
+                              [(ngModel)]="meterReadingDrafts()[group.key][house.id].previous"
+                              (ngModelChange)="dirtyChange.emit()"
+                              [ngModelOptions]="{ standalone: true }"
+                            />
+                          </td>
+                          <td>
+                            <input
+                              class="form-control form-control-sm"
+                              type="number"
+                              inputmode="decimal"
+                              min="0"
+                              step="any"
+                              [attr.aria-invalid]="rowError ? 'true' : 'false'"
+                              [attr.aria-label]="group.label + ' current reading for flat ' + house.number"
+                              [(ngModel)]="meterReadingDrafts()[group.key][house.id].current"
+                              (ngModelChange)="dirtyChange.emit()"
+                              [ngModelOptions]="{ standalone: true }"
+                            />
+                            @if (rowError) {
+                              <div class="inline-field-error" role="alert">{{ rowError }}</div>
+                            }
+                          </td>
+                          <td class="fg-secondary">{{ meterReadingUsageFn()(group.key, house.id) }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            }
+          }
+
+          <div class="d-grid gap-2">
+            @for (category of categoriesForGroupFn()(expenseGroup.id); track category.id) {
+              @let allocation = groupAllocationFn()(category.group) ?? 'equal';
+              @let usesQuantityRate = (allocation === 'equal' || allocation === 'usage') && isQuantityRateCategoryFn()(category);
+              <div class="editor-section category-editor">
+                <div class="category-editor-heading">
+                  <div>
+                    <div class="category-title-row">
+                      <h3>{{ category.label }}</h3>
+                      <span
+                        class="allocation-tag"
+                        [class.allocation-tag-equal]="allocation === 'equal'"
+                        [class.allocation-tag-manual]="allocation === 'manual'"
+                        [class.allocation-tag-fixed]="allocation === 'fixed'"
+                        [class.allocation-tag-usage]="allocation === 'usage'"
+                      >
+                        {{ allocationLabelFn()(allocation) }}
+                      </span>
+                    </div>
+                  </div>
+                  @if (usesQuantityRate) {
+                    @let rateSummary = ratePreviewFn()(category);
+                    <div class="rate-total-summary">
+                      <span class="small fg-secondary">Total</span>
+                      <strong>{{ formatMoney()(rateSummary.totalCents) }}</strong>
+                    </div>
+                  } @else if (allocation === 'equal' || allocation === 'usage') {
+                    <div class="input-group">
+                      <span class="input-group-text">₹</span>
+                      <input
+                        class="form-control"
+                        type="number"
+                        inputmode="decimal"
+                        min="0"
+                        step="0.01"
+                        [attr.aria-label]="category.label + ' total'"
+                        [(ngModel)]="categoryDrafts()[category.id].total"
+                        (ngModelChange)="dirtyChange.emit()"
+                        [ngModelOptions]="{ standalone: true }"
+                      />
+                    </div>
+                  }
+                </div>
+
+                @if (usesQuantityRate) {
+                  @let rateSummary = ratePreviewFn()(category);
+                  <div class="rate-items-list">
+                    @for (row of categoryDrafts()[category.id].rateItems; track row.id) {
+                      @let rowTotal = rateRowTotalCents(row);
+                      <div class="rate-item-row">
+                        <input
+                          class="form-control form-control-sm rate-qty-input"
+                          type="number"
+                          inputmode="decimal"
+                          min="0"
+                          step="any"
+                          placeholder="Count"
+                          [attr.aria-label]="category.label + ' count row ' + ($index + 1)"
+                          [(ngModel)]="row.quantity"
+                          (ngModelChange)="dirtyChange.emit()"
+                          [ngModelOptions]="{ standalone: true }"
+                        />
+                        <span class="rate-operator" aria-hidden="true">×</span>
+                        <div class="input-group input-group-sm rate-cost-group">
+                          <span class="input-group-text">₹</span>
+                          <input
+                            class="form-control form-control-sm"
+                            type="number"
+                            inputmode="decimal"
+                            min="0"
+                            step="0.01"
+                            placeholder="Per unit"
+                            [attr.aria-label]="category.label + ' cost per unit row ' + ($index + 1)"
+                            [(ngModel)]="row.unitCost"
+                            (ngModelChange)="dirtyChange.emit()"
+                            [ngModelOptions]="{ standalone: true }"
+                          />
+                        </div>
+                        <span class="rate-row-subtotal">
+                          {{ rowTotal !== null ? '= ' + formatMoney()(rowTotal) : '—' }}
+                        </span>
+                        @if (categoryDrafts()[category.id].rateItems.length > 1) {
+                          <button
+                            class="icon-button rate-remove-btn"
+                            type="button"
+                            aria-label="Remove rate row"
+                            title="Remove rate row"
+                            (click)="removeRateItemClicked.emit({ categoryId: category.id, itemId: row.id })"
+                          >
+                            <i class="bi bi-trash3" aria-hidden="true"></i>
+                          </button>
+                        }
+                      </div>
+                    }
+                    @if (rateSummary.error) {
+                      <div class="inline-field-error" role="alert">{{ rateSummary.error }}</div>
+                    }
+                    <div class="rate-actions">
+                      <button
+                        class="btn btn-outline theme-secondary btn-sm rate-add-btn"
+                        type="button"
+                        (click)="addRateItemClicked.emit(category.id)"
+                      >
+                        <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                        Add rate
+                      </button>
+                    </div>
+                  </div>
+                } @else if (allocation === 'fixed') {
+                  <p class="small fg-secondary mb-0">
+                    Each flat is charged {{ formatMoney()(category.fixedAmountCents) }}.
+                  </p>
+                } @else if (
+                  allocation === 'manual'
+                    || (allocation === 'usage' && category.group !== 'water')
+                ) {
+                  <div class="table-responsive editor-table-wrap">
+                    <table class="table table-sm align-middle mb-0 editor-table">
+                      <thead>
+                        <tr>
+                          <th scope="col">Flat</th>
+                          @if (allocation === 'usage') {
+                            <th scope="col">{{ category.usageUnit || 'Usage' }}</th>
+                          }
+                          @if (allocation === 'manual') {
+                            <th scope="col">Amount (₹)</th>
+                          }
+                          @if (allocation === 'usage') {
+                            <th scope="col">Allocated amount</th>
+                          }
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (house of apartment().houses; track house.id) {
+                          <tr>
+                            <th scope="row">{{ house.number }}</th>
+                            @if (allocation === 'usage') {
+                              <td>
+                                <input
+                                  class="form-control form-control-sm"
+                                  type="number"
+                                  inputmode="decimal"
+                                  min="0"
+                                  step="0.01"
+                                  [attr.aria-label]="category.usageUnit + ' for flat ' + house.number"
+                                  [(ngModel)]="categoryDrafts()[category.id].usage[house.id]"
+                                  (ngModelChange)="dirtyChange.emit()"
+                                  [ngModelOptions]="{ standalone: true }"
+                                />
+                              </td>
+                            }
+                            @if (allocation === 'manual') {
+                              <td>
+                                <input
+                                  class="form-control form-control-sm"
+                                  type="number"
+                                  inputmode="decimal"
+                                  min="0"
+                                  step="0.01"
+                                  [attr.aria-label]="category.label + ' for flat ' + house.number"
+                                  [(ngModel)]="categoryDrafts()[category.id].amounts[house.id]"
+                                  (ngModelChange)="dirtyChange.emit()"
+                                  [ngModelOptions]="{ standalone: true }"
+                                />
+                              </td>
+                            }
+                            @if (allocation === 'usage') {
+                              <td class="fg-secondary">Calculated on save</td>
+                            }
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        </section>
+      }
+    }
+
+    @if (showMonthOnlyExpenses()) {
+      <div class="custom-columns-heading">
+        <div>
+          <h3><i class="bi bi-columns-gap" aria-hidden="true"></i> Month-only expenses</h3>
+          <p class="small fg-secondary mb-0">
+            These expenses are saved for the selected month only.
+          </p>
+        </div>
+        <button
+          class="btn btn-outline theme-primary btn-sm"
+          type="button"
+          (click)="addCustomColumnClicked.emit()"
+        >
+          <i class="bi bi-plus-lg" aria-hidden="true"></i>
+          Add expense
+        </button>
+      </div>
+
+      @for (group of expenseGroups(); track group.id) {
+        @if (showMonthOnlyGroup(group.id)) {
+          <section class="month-only-group mb-3">
+            <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+              <h4 class="h6 mb-0">{{ group.label }}</h4>
+              <span
+                class="allocation-tag"
+                [class.allocation-tag-equal]="group.allocation === 'equal'"
+                [class.allocation-tag-manual]="group.allocation === 'manual'"
+                [class.allocation-tag-fixed]="group.allocation === 'fixed'"
+                [class.allocation-tag-usage]="group.allocation === 'usage'"
+              >
+                {{ allocationLabelFn()(group.allocation) }}
+              </span>
+            </div>
+            @for (column of customColumnsForGroupFn()(group.id); track column.id) {
+              <div class="editor-section custom-column">
+                <div class="d-flex gap-2 mb-1">
+                  <input
+                    class="form-control"
+                    [attr.aria-label]="'Expense label ' + $index"
+                    placeholder="Expense label"
+                    [(ngModel)]="column.label"
+                    (ngModelChange)="dirtyChange.emit()"
+                    [ngModelOptions]="{ standalone: true }"
+                  />
+                  <button
+                    class="btn btn-outline theme-danger"
+                    type="button"
+                    (click)="removeCustomColumnClicked.emit(column.id)"
+                  >
+                    <i class="bi bi-trash3" aria-hidden="true"></i>
+                    Remove
+                  </button>
+                </div>
+                <label class="form-label small mb-1" [for]="column.id + '-group'">
+                  Expense group
+                </label>
+                <select
+                  class="form-control form-control-sm mb-2"
+                  [id]="column.id + '-group'"
+                  [attr.aria-label]="'Expense group for ' + (column.label || 'month-only column')"
+                  [(ngModel)]="column.group"
+                  (ngModelChange)="dirtyChange.emit()"
+                  [ngModelOptions]="{ standalone: true }"
+                >
+                  @for (option of expenseGroups(); track option.id) {
+                    <option [value]="option.id">{{ option.label }}</option>
+                  }
+                </select>
+                @if (groupAllocationFn()(column.group); as allocation) {
+                  <div class="d-flex align-items-center gap-2 mb-2">
+                    <span class="small fg-secondary">Group allocation</span>
+                    <span
+                      class="allocation-tag"
+                      [class.allocation-tag-equal]="allocation === 'equal'"
+                      [class.allocation-tag-manual]="allocation === 'manual'"
+                      [class.allocation-tag-fixed]="allocation === 'fixed'"
+                      [class.allocation-tag-usage]="allocation === 'usage'"
+                    >
+                      {{ allocationLabelFn()(allocation) }}
+                    </span>
+                  </div>
+                }
+                @if (groupAllocationFn()(column.group) === 'equal') {
+                  <label class="form-label small mb-1" [for]="column.id + '-total'">
+                    Total amount (₹)
+                  </label>
+                  <input
+                    class="form-control"
+                    type="number"
+                    inputmode="decimal"
+                    min="0"
+                    step="0.01"
+                    [id]="column.id + '-total'"
+                    [(ngModel)]="column.total"
+                    (ngModelChange)="dirtyChange.emit()"
+                    [ngModelOptions]="{ standalone: true }"
+                  />
+                } @else if (groupAllocationFn()(column.group) === 'fixed') {
+                  <label class="form-label small mb-1" [for]="column.id + '-fixed'">
+                    Amount per flat (₹)
+                  </label>
+                  <input
+                    class="form-control"
+                    type="number"
+                    inputmode="decimal"
+                    min="0"
+                    step="0.01"
+                    [id]="column.id + '-fixed'"
+                    [(ngModel)]="column.fixedAmount"
+                    (ngModelChange)="dirtyChange.emit()"
+                    [ngModelOptions]="{ standalone: true }"
+                  />
+                } @else if (groupAllocationFn()(column.group) === 'manual') {
+                  <div class="row g-2">
+                    @for (house of apartment().houses; track house.id) {
+                      <div class="col-6 md:col-3">
+                        <label class="form-label small" [for]="column.id + '-' + house.id">
+                          {{ house.number }} amount (₹)
+                        </label>
+                        <input
+                          class="form-control"
+                          type="number"
+                          inputmode="decimal"
+                          min="0"
+                          step="0.01"
+                          [id]="column.id + '-' + house.id"
+                          [(ngModel)]="column.amounts[house.id]"
+                          (ngModelChange)="dirtyChange.emit()"
+                          [ngModelOptions]="{ standalone: true }"
+                        />
+                      </div>
+                    }
+                  </div>
+                } @else if (groupAllocationFn()(column.group) === 'usage') {
+                  <label class="form-label small mb-1" [for]="column.id + '-total'">
+                    Invoice total (₹)
+                  </label>
+                  <input
+                    class="form-control mb-2"
+                    type="number"
+                    inputmode="decimal"
+                    min="0"
+                    step="0.01"
+                    [id]="column.id + '-total'"
+                    [(ngModel)]="column.total"
+                    (ngModelChange)="dirtyChange.emit()"
+                    [ngModelOptions]="{ standalone: true }"
+                  />
+                  @if (column.group !== 'water') {
+                    <div class="row g-2">
+                      @for (house of apartment().houses; track house.id) {
+                        <div class="col-6 md:col-3">
+                          <label
+                            class="form-label small"
+                            [for]="column.id + '-' + house.id + '-usage'"
+                          >
+                            {{ house.number }} usage
+                          </label>
+                          <input
+                            class="form-control"
+                            type="number"
+                            inputmode="decimal"
+                            min="0"
+                            step="any"
+                            [id]="column.id + '-' + house.id + '-usage'"
+                            [(ngModel)]="column.usage[house.id]"
+                            (ngModelChange)="dirtyChange.emit()"
+                            [ngModelOptions]="{ standalone: true }"
+                          />
+                        </div>
+                      }
+                    </div>
+                  }
+                }
+              </div>
+            }
+          </section>
+        }
+      }
+    }
+
+    @if (showPaymentsSection()) {
+      <div class="payment-section">
+        <div class="payment-heading">
+          <h3 class="mb-0"><i class="bi bi-check2-circle" aria-hidden="true"></i> Payment status</h3>
+          <div class="payment-bulk-actions">
+            <button
+              class="icon-button payment-bulk-btn"
+              type="button"
+              aria-label="Mark all paid"
+              title="Mark all paid"
+              (click)="setAllPaidClicked.emit(true)"
+            >
+              <i class="bi bi-check2-all" aria-hidden="true"></i>
+            </button>
+            <button
+              class="icon-button payment-bulk-btn"
+              type="button"
+              aria-label="Clear all"
+              title="Clear all"
+              (click)="setAllPaidClicked.emit(false)"
+            >
+              <i class="bi bi-x-circle" aria-hidden="true"></i>
+            </button>
+          </div>
+        </div>
+        <div class="payment-list">
+          @for (house of apartment().houses; track house.id) {
+            <label
+              class="d-inline-flex align-items-center gap-2 rounded-pill border border-subtle px-3 py-2"
+            >
+              <input
+                class="check"
+                type="checkbox"
+                [(ngModel)]="paidDraft()[house.id]"
+                (ngModelChange)="dirtyChange.emit()"
+                [ngModelOptions]="{ standalone: true }"
+              />
+              <span>{{ house.number }} paid</span>
+            </label>
+          }
+        </div>
+      </div>
+
+      <div class="comment-section">
+        <h3><i class="bi bi-chat-left-text" aria-hidden="true"></i> Monthly comments</h3>
+        <label class="visually-hidden" for="monthly-comment">Comments for {{ monthLabel() }}</label>
+        <textarea
+          id="monthly-comment"
+          class="form-control"
+          rows="4"
+          maxlength="2000"
+          placeholder="Add notes or comments for this month"
+          [ngModel]="commentDraft()"
+          (ngModelChange)="commentDraftChange.emit($event); dirtyChange.emit()"
+          [ngModelOptions]="{ standalone: true }"
+        ></textarea>
+      </div>
+    }
+
+    <div class="save-bar sticky-save-bar">
+      <div class="save-bar-summary">
+        <span class="small fg-secondary">Estimated total</span>
+        <strong>{{ formatMoney()(liveGrandTotalCents()) }}</strong>
+      </div>
+      <div class="save-bar-buttons">
+        <button
+          class="btn btn-outline theme-secondary"
+          type="button"
+          (click)="cancelClicked.emit()"
+          [disabled]="saving()"
+        >
+          Cancel
+        </button>
+        <button
+          class="btn btn-solid theme-primary"
+          type="button"
+          (click)="saveClicked.emit()"
+          [disabled]="saving()"
+        >
+          <i class="bi bi-check2-circle" aria-hidden="true"></i>
+          {{ saving() ? 'Saving…' : 'Save monthly bill' }}
+        </button>
+      </div>
+    </div>
+  </div>
+</section>

@@ -1,22 +1,24 @@
-import { Component, OnDestroy, OnInit, signal } from '@angular/core';
+import { Component, computed, OnDestroy, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { GoogleAuthProvider, getAuth, onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
+import { ADMIN_EMAIL } from '../app.config.constants';
 import { firebaseApp } from '../services/firebase';
 import { DataService } from '../services/data.service';
 import { Apartment } from '../models/models';
+import { SiteHeaderComponent } from '../shared/site-header/site-header.component';
 import { ToastComponent } from '../toast/toast.component';
 
-const ADMIN_EMAIL = 'gangadhararao29@gmail.com';
 const auth = getAuth(firebaseApp);
 
 @Component({
   selector: 'app-admin-page',
-  imports: [FormsModule, RouterLink, ToastComponent],
+  imports: [FormsModule, RouterLink, SiteHeaderComponent, ToastComponent],
   templateUrl: './admin.page.html',
   styleUrl: './admin.page.scss',
 })
 export class AdminPage implements OnInit, OnDestroy {
+  protected readonly adminEmail = ADMIN_EMAIL;
   protected readonly user = signal<User | null>(null);
   protected readonly apartments = signal<Apartment[]>([]);
   protected readonly editorTokens = signal(new Map<string, string>());
@@ -24,33 +26,14 @@ export class AdminPage implements OnInit, OnDestroy {
   protected readonly loading = signal(false);
   protected readonly error = signal('');
   protected readonly notice = signal('');
-  protected searchTerm = '';
+  protected readonly searchTerm = signal('');
 
-  private authSubscription?: () => void;
-
-  constructor(private readonly data: DataService) {}
-
-  ngOnInit(): void {
-    this.authSubscription = onAuthStateChanged(auth, (user) => {
-      if (user?.email?.toLowerCase() === ADMIN_EMAIL) {
-        this.user.set(user);
-        void this.loadApartments();
-      } else {
-        this.user.set(null);
-        if (user) {
-          void signOut(auth);
-          this.error.set(`Only ${ADMIN_EMAIL} can access apartment administration.`);
-        }
-      }
-    });
-  }
-
-  ngOnDestroy(): void {
-    this.authSubscription?.();
-  }
-
-  protected filteredApartments(): Apartment[] {
-    const term = this.searchTerm.trim().toLowerCase();
+  protected readonly totalFlats = computed(() =>
+    this.apartments().reduce((sum, apartment) => sum + apartment.houses.length, 0),
+  );
+  protected readonly activeCodeCount = computed(() => this.editorTokens().size);
+  protected readonly filteredApartments = computed(() => {
+    const term = this.searchTerm().trim().toLowerCase();
     if (!term) {
       return this.apartments();
     }
@@ -58,6 +41,29 @@ export class AdminPage implements OnInit, OnDestroy {
       [apartment.name, apartment.location, apartment.id]
         .some((value) => value.toLowerCase().includes(term))
     ));
+  });
+
+  private authSubscription?: () => void;
+
+  constructor(private readonly data: DataService) {}
+
+  ngOnInit(): void {
+    this.authSubscription = onAuthStateChanged(auth, (user) => {
+      if (this.isAuthorizedAdmin(user)) {
+        this.user.set(user);
+        void this.loadApartments();
+      } else {
+        this.user.set(null);
+        if (user) {
+          void signOut(auth);
+          this.error.set(`Only verified ${ADMIN_EMAIL} can access apartment administration.`);
+        }
+      }
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.authSubscription?.();
   }
 
   protected clearError(): void {
@@ -109,9 +115,9 @@ export class AdminPage implements OnInit, OnDestroy {
     this.error.set('');
     try {
       const credential = await signInWithPopup(auth, new GoogleAuthProvider());
-      if (credential.user.email?.toLowerCase() !== ADMIN_EMAIL) {
+      if (!this.isAuthorizedAdmin(credential.user)) {
         await signOut(auth);
-        this.error.set(`Sign in with the administrator account ${ADMIN_EMAIL}.`);
+        this.error.set(`Sign in with the verified administrator account ${ADMIN_EMAIL}.`);
         return;
       }
       this.user.set(credential.user);
@@ -131,6 +137,10 @@ export class AdminPage implements OnInit, OnDestroy {
     } catch (error) {
       this.showError('Could not sign out.', error);
     }
+  }
+
+  private isAuthorizedAdmin(user: User | null): user is User {
+    return Boolean(user && user.email?.toLowerCase() === ADMIN_EMAIL && user.emailVerified);
   }
 
   private async loadApartments(): Promise<void> {

@@ -1,828 +1,395 @@
 <div class="apartment-page">
   <div class="container apartment-container">
-  <header class="site-header">
-    <a class="brand" routerLink="/" aria-label="Flatfolio home">
-      <span class="brand-mark"><i class="bi bi-buildings" aria-hidden="true"></i></span>
-      <span>flatfolio</span>
-    </a>
-    <a class="admin-link" routerLink="/admin">
-      <i class="bi bi-shield-lock" aria-hidden="true"></i>
-      Admin
-    </a>
-  </header>
+    <app-site-header [compact]="true">
+      @if (apartment()) {
+        <button
+          class="header-action-btn no-print"
+          type="button"
+          (click)="copyApartmentLink()"
+          title="Copy link to this apartment"
+        >
+          <i class="bi bi-link-45deg" aria-hidden="true"></i>
+          <span>Copy link</span>
+        </button>
+      }
+      @if (isAppAdmin()) {
+        <a class="admin-link no-print" routerLink="/admin">
+          <i class="bi bi-shield-check" aria-hidden="true"></i>
+          Admin mode
+        </a>
+      } @else {
+        <a class="admin-link no-print" routerLink="/admin">
+          <i class="bi bi-shield-lock" aria-hidden="true"></i>
+          Admin
+        </a>
+      }
+    </app-site-header>
 
-  @if (error()) {
-    <app-toast [message]="error()" kind="error" (dismissed)="clearError()"></app-toast>
-  } @else if (notice()) {
-    <app-toast [message]="notice()" kind="success" (dismissed)="clearNotice()"></app-toast>
-  }
-
-  @if (loading()) {
-    <p class="fg-secondary">Loading apartment…</p>
-  } @else if (apartment(); as apartment) {
-    <section class="card surface-card apartment-hero">
-      <div class="card-body d-flex align-items-center">
-        <span class="apartment-hero-icon"><i class="bi bi-building" aria-hidden="true"></i></span>
-        <div class="apartment-identity">
-          <p class="eyebrow">APARTMENT BILLING</p>
-          <h1>{{ apartment.name }}</h1>
-          <div class="apartment-meta">
-            <span><i class="bi bi-geo-alt" aria-hidden="true"></i>{{ apartment.location }}</span>
-            <span><i class="bi bi-door-open" aria-hidden="true"></i>{{ apartment.houses.length }} flats</span>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="card surface-card monthly-card">
-      <div class="card-body">
-        <div class="monthly-heading">
-          <div>
-            <p class="eyebrow"><i class="bi bi-calendar3" aria-hidden="true"></i> MONTHLY OVERVIEW</p>
-            <h2>{{ monthLabel(selectedMonth()) }}</h2>
-          </div>
-          <div class="monthly-actions">
-            <button
-              class="btn btn-solid theme-primary"
-              type="button"
-              (click)="showEditor(selectedMonth())"
-              [disabled]="saving() || !canEditSelectedMonth()"
-            >
-              <i class="bi bi-pencil-square" aria-hidden="true"></i>
-              Edit selected month’s bill
-            </button>
-            <button
-              class="btn btn-outline theme-secondary"
-              type="button"
-              (click)="prepareNextBill()"
-              [disabled]="saving()"
-            >
-              <i class="bi bi-calendar-plus" aria-hidden="true"></i>
-              {{ billToPrepareHasBill() ? 'Edit' : 'Prepare' }}
-              {{ monthLabel(billToPrepareMonth()) }} bill
-            </button>
-            <button
-              class="icon-button month-help-toggle"
-              type="button"
-              [attr.aria-expanded]="expandedMonthHelp()"
-              aria-controls="monthly-help"
-              [attr.aria-label]="expandedMonthHelp() ? 'Hide billing month help' : 'Show billing month help'"
-              [attr.title]="expandedMonthHelp() ? 'Hide billing month help' : 'Show billing month help'"
-              (click)="toggleMonthHelp()"
-            >
-              <i class="bi bi-info-circle" aria-hidden="true"></i>
-            </button>
-          </div>
-        </div>
-        <p class="month-note" id="monthly-help" [hidden]="!expandedMonthHelp()">
-          Bills are postpaid: during December, complete November’s bill first. Prepare bills in
-          order; December becomes available after November is saved. A new bill uses the latest
-          earlier saved water readings, and reopening it refreshes them.
-        </p>
-
-        @if (monthOptions().length > 0) {
-          <div
-            class="month-scroll d-flex flex-nowrap align-items-center gap-2 overflow-x-auto pb-2"
-            role="group"
-            aria-label="Choose a month"
-          >
-            @for (option of monthOptions(); track option.month) {
-              @if (option.showYear) {
-                <span class="small fw-semibold fg-secondary align-self-center">{{
-                  option.year
-                }}</span>
-              }
-              <button
-                class="btn btn-sm text-nowrap"
-                [class.btn-solid]="selectedMonth() === option.month"
-                [class.theme-primary]="selectedMonth() === option.month"
-                [class.btn-outline]="selectedMonth() !== option.month"
-                [class.theme-secondary]="selectedMonth() !== option.month"
-                [attr.aria-pressed]="selectedMonth() === option.month"
-                [attr.aria-label]="
-                  monthLabel(option.month)
-                    + (option.hasBill ? '' : option.canAdd ? ', no bill yet, can add' : ', no bill available')
-                "
-                [attr.title]="
-                  monthLabel(option.month)
-                    + (option.hasBill ? '' : option.canAdd ? ' — no bill yet, can add' : ' — no bill available')
-                "
-                [disabled]="!option.hasBill && !option.canAdd"
-                type="button"
-                (click)="selectMonth(option.month)"
-              >
-                {{ monthShortLabel(option.month) }}
-              </button>
-            }
-          </div>
-        } @else {
-          <p class="fg-secondary mb-0">No months are available for this apartment’s start month.</p>
-        }
-      </div>
-    </section>
-
-    @if (showingTokenForm()) {
-      <section class="card surface-card workspace-card unlock-card">
-        <div class="card-body">
-          <h2><i class="bi bi-key" aria-hidden="true"></i> Unlock monthly editing</h2>
-          <p class="fg-secondary mb-2">
-            Enter the long editor token shared by the apartment admin. This token is checked by
-            Firestore rules when you save.
-          </p>
-          <div class="row g-2">
-            <div class="col-12 md:col-8">
-              <label class="visually-hidden" for="editor-token">Editor token</label>
-              <input
-                id="editor-token"
-                class="form-control font-monospace"
-                type="password"
-                autocomplete="off"
-                [(ngModel)]="editorToken"
-                [ngModelOptions]="{ standalone: true }"
-                placeholder="48-character editor token"
-              />
-            </div>
-            <div class="col-auto">
-              <button
-                class="btn btn-solid theme-primary"
-                type="button"
-                (click)="unlockEditor()"
-                [disabled]="saving()"
-              >
-                <i class="bi bi-unlock" aria-hidden="true"></i>
-                {{ saving() ? 'Checking…' : 'Continue' }}
-              </button>
-            </div>
-            <div class="col-auto">
-              <button
-                class="btn btn-outline theme-secondary"
-                type="button"
-                (click)="cancelEditing()"
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
+    @if (error()) {
+      <app-toast [message]="error()" kind="error" (dismissed)="clearError()"></app-toast>
+    } @else if (notice()) {
+      <app-toast [message]="notice()" kind="success" (dismissed)="clearNotice()"></app-toast>
     }
 
-    @if (editing()) {
-      <section class="card surface-card workspace-card editor-card">
-        <div class="card-body">
-          <div class="editor-heading">
-            <div>
-              <p class="eyebrow"><i class="bi bi-pencil-square" aria-hidden="true"></i> EDIT MONTHLY BILL</p>
-              <h2>Update {{ monthLabel(selectedMonth()) }}</h2>
-              <p class="fg-secondary mb-0">Changes apply only to the selected month.</p>
-              @if (isNewBillSelected()) {
-                <p class="small fg-secondary mb-0 mt-1">
-                  Expense amounts and month-only columns are copied from the latest earlier bill.
-                  Water readings follow their separate carry-forward logic; payment statuses start unpaid.
-                </p>
-              }
+    @if (pendingConfirm(); as confirmConfig) {
+      <app-confirm-dialog
+        [title]="confirmConfig.title"
+        [message]="confirmConfig.message"
+        [confirmLabel]="confirmConfig.confirmLabel"
+        [destructive]="true"
+        (confirmed)="onConfirmed()"
+        (cancelled)="onConfirmCancelled()"
+      />
+    }
+
+    @if (loading()) {
+      <div class="d-grid gap-3 mt-3" role="status" aria-label="Loading apartment">
+        <div class="card surface-card p-3">
+          <div class="d-flex align-items-center gap-3">
+            <div class="ff-skeleton" style="width: 3.2rem; height: 3.2rem;"></div>
+            <div class="d-grid gap-2 flex-grow-1">
+              <div class="ff-skeleton" style="width: 40%; height: 1.4rem;"></div>
+              <div class="ff-skeleton" style="width: 28%; height: 0.9rem;"></div>
             </div>
-            <button
-              class="btn btn-outline theme-secondary btn-sm"
-              type="button"
-              (click)="cancelEditing()"
-            >
-              <i class="bi bi-x-lg" aria-hidden="true"></i>
-              Cancel
-            </button>
           </div>
+        </div>
+        <div class="card surface-card p-3">
+          <div class="ff-skeleton mb-3" style="width: 35%; height: 1.2rem;"></div>
+          <div class="ff-skeleton" style="width: 100%; height: 6rem;"></div>
+        </div>
+      </div>
+    } @else if (apartment(); as apartment) {
+      <section class="card surface-card apartment-hero">
+        <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-3">
+          <div class="d-flex align-items-center gap-3 min-w-0">
+            <span class="apartment-hero-icon"><i class="bi bi-building" aria-hidden="true"></i></span>
+            <div class="apartment-identity">
+              <p class="eyebrow">APARTMENT BILLING</p>
+              <h1>{{ apartment.name }}</h1>
+              <div class="apartment-meta">
+                <span><i class="bi bi-geo-alt" aria-hidden="true"></i>{{ apartment.location }}</span>
+                <span><i class="bi bi-door-open" aria-hidden="true"></i>{{ apartment.houses.length }} flats</span>
+              </div>
+            </div>
+          </div>
+          @if (apartment.houses.length > 0 && !editing()) {
+            <div class="pinned-flat-picker no-print">
+              <label class="pinned-flat-label" for="pinned-flat-select">
+                <i class="bi bi-pin-angle" aria-hidden="true"></i>
+                <span>My flat</span>
+              </label>
+              <select
+                id="pinned-flat-select"
+                name="pinnedFlat"
+                class="form-select form-select-sm pinned-flat-select"
+                [ngModel]="pinnedFlatId()"
+                (ngModelChange)="setPinnedFlat($event)"
+              >
+                <option value="">All flats (no pin)</option>
+                @for (house of apartment.houses; track house.id) {
+                  <option [value]="house.id">Flat {{ house.number }}</option>
+                }
+              </select>
+            </div>
+          }
+        </div>
+      </section>
 
-          @for (expenseGroup of expenseGroups; track expenseGroup.id) {
-            <section class="expense-group-editor">
-              <h3 class="expense-group-heading">{{ expenseGroup.label }}</h3>
-              @if (expenseGroup.id === 'water') {
-                @for (group of meterReadingGroups(); track group.key) {
-                  <div class="editor-section meter-card">
-                    <div class="meter-card-heading">
-                      <h3><i class="bi bi-speedometer2" aria-hidden="true"></i>{{ group.label }} meter readings</h3>
-                      <button
-                        class="icon-button meter-help-toggle"
-                        type="button"
-                        [attr.aria-expanded]="expandedMeterHelp().has(group.key)"
-                        [attr.aria-controls]="'meter-help-' + $index"
-                        [attr.aria-label]="
-                          (expandedMeterHelp().has(group.key) ? 'Hide ' : 'Show ')
-                            + group.label + ' meter reading help'
-                        "
-                        [attr.title]="
-                          (expandedMeterHelp().has(group.key) ? 'Hide ' : 'Show ')
-                            + group.label + ' meter reading help'
-                        "
-                        (click)="toggleMeterHelp(group.key)"
+      @if (!editing()) {
+        @if (billForSelectedMonth(); as selectedBill) {
+          @if (pinnedHouse(); as myFlat) {
+            <section class="card surface-card workspace-card my-flat-card" aria-label="Pinned flat summary">
+              <div class="card-body">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                  <div>
+                    <p class="eyebrow"><i class="bi bi-pin-angle-fill" aria-hidden="true"></i> YOUR FLAT · {{ monthLabel(selectedBill.month) }}</p>
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                      <h2 class="h4 mb-0">Flat {{ myFlat.number }}</h2>
+                      <span
+                        class="badge rounded-pill"
+                        [class.theme-success]="selectedBill.paid?.[myFlat.id]"
+                        [class.theme-warning]="!selectedBill.paid?.[myFlat.id]"
                       >
-                        <i class="bi bi-info-circle" aria-hidden="true"></i>
-                      </button>
-                    </div>
-                    <p
-                      class="small fg-secondary meter-help"
-                      [hidden]="!expandedMeterHelp().has(group.key)"
-                      [attr.id]="'meter-help-' + $index"
-                    >
-                      Usage is calculated as current minus previous reading and shared by usage-based
-                      labels in this group. Previous readings use the latest earlier bill when available;
-                      otherwise they start at zero. For next month, reopening the bill refreshes previous
-                      readings from the latest saved month.
-                    </p>
-                    <div class="table-responsive">
-                      <table class="table table-sm align-middle mb-0">
-                        <thead>
-                          <tr>
-                            <th scope="col">Flat</th>
-                            <th scope="col">Previous reading</th>
-                            <th scope="col">Current reading</th>
-                            <th scope="col">Usage</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          @for (house of apartment.houses; track house.id) {
-                            <tr>
-                              <th scope="row">{{ house.number }}</th>
-                              <td>
-                                <input
-                                  class="form-control form-control-sm"
-                                  type="number"
-                                  min="0"
-                                  step="any"
-                                  [attr.aria-label]="
-                                    group.label + ' previous reading for flat ' + house.number
-                                  "
-                                  [(ngModel)]="meterReadingDrafts[group.key][house.id].previous"
-                                  [ngModelOptions]="{ standalone: true }"
-                                />
-                              </td>
-                              <td>
-                                <input
-                                  class="form-control form-control-sm"
-                                  type="number"
-                                  min="0"
-                                  step="any"
-                                  [attr.aria-label]="
-                                    group.label + ' current reading for flat ' + house.number
-                                  "
-                                  [(ngModel)]="meterReadingDrafts[group.key][house.id].current"
-                                  [ngModelOptions]="{ standalone: true }"
-                                />
-                              </td>
-                              <td class="fg-secondary">{{ meterReadingUsage(group.key, house.id) }}</td>
-                            </tr>
-                          }
-                        </tbody>
-                      </table>
+                        {{ selectedBill.paid?.[myFlat.id] ? 'Paid' : 'Unpaid' }}
+                      </span>
                     </div>
                   </div>
-                }
-              }
-              <div class="d-grid gap-2 md:gap-3">
-                @for (category of categoriesForGroup(expenseGroup.id); track category.id) {
-                  <div class="editor-section category-editor">
-                    <div class="category-editor-heading">
-                      <div>
-                        <div class="category-title-row">
-                          <h3>{{ category.label }}</h3>
-                          <span
-                            class="allocation-tag"
-                            [class.allocation-tag-equal]="groupAllocation(category.group) === 'equal'"
-                            [class.allocation-tag-manual]="groupAllocation(category.group) === 'manual'"
-                            [class.allocation-tag-fixed]="groupAllocation(category.group) === 'fixed'"
-                            [class.allocation-tag-usage]="groupAllocation(category.group) === 'usage'"
-                          >
-                            {{ allocationLabel(groupAllocation(category.group) ?? 'equal') }}
-                          </span>
-                        </div>
-                      </div>
-                      @if (
-                        groupAllocation(category.group) === 'equal'
-                          || groupAllocation(category.group) === 'usage'
-                      ) {
-                        <div class="input-group">
-                          <span class="input-group-text">₹</span>
-                          <input
-                            class="form-control"
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            [attr.aria-label]="category.label + ' total'"
-                            [(ngModel)]="categoryDrafts[category.id].total"
-                            [ngModelOptions]="{ standalone: true }"
-                          />
-                        </div>
-                      }
+                  <span class="my-flat-total">{{ money(totalForHouse(selectedBill, myFlat.id)) }}</span>
+                </div>
+                <div class="my-flat-groups">
+                  @for (group of summaryGroups(selectedBill); track group.key) {
+                    <div class="my-flat-group-chip">
+                      <span>{{ group.label }}</span>
+                      <strong>{{ money(groupAmountForHouse(selectedBill, group.categories, myFlat.id, group.customColumns)) }}</strong>
                     </div>
-
-                    @if (groupAllocation(category.group) === 'fixed') {
-                      <p class="small fg-secondary mb-0">
-                        Each flat is charged {{ money(category.fixedAmountCents) }}.
-                      </p>
-                    } @else if (
-                      groupAllocation(category.group) === 'manual'
-                        || (groupAllocation(category.group) === 'usage' && category.group !== 'water')
-                    ) {
-                      <div class="table-responsive">
-                        <table class="table table-sm align-middle mb-0">
-                          <thead>
-                            <tr>
-                              <th scope="col">Flat</th>
-                              @if (groupAllocation(category.group) === 'usage') {
-                                <th scope="col">{{ category.usageUnit || 'Usage' }}</th>
-                              }
-                              @if (groupAllocation(category.group) === 'manual') {
-                                <th scope="col">Amount (₹)</th>
-                              }
-                              @if (groupAllocation(category.group) === 'usage') {
-                                <th scope="col">Allocated amount</th>
-                              }
-                            </tr>
-                          </thead>
-                          <tbody>
-                            @for (house of apartment.houses; track house.id) {
-                              <tr>
-                                <th scope="row">{{ house.number }}</th>
-                                @if (groupAllocation(category.group) === 'usage') {
-                                  <td>
-                                    <input
-                                      class="form-control form-control-sm"
-                                      type="number"
-                                      min="0"
-                                      step="0.01"
-                                      [attr.aria-label]="
-                                        category.usageUnit + ' for flat ' + house.number
-                                      "
-                                      [(ngModel)]="categoryDrafts[category.id].usage[house.id]"
-                                      [ngModelOptions]="{ standalone: true }"
-                                    />
-                                  </td>
-                                }
-                                @if (groupAllocation(category.group) === 'manual') {
-                                  <td>
-                                    <input
-                                      class="form-control form-control-sm"
-                                      type="number"
-                                      min="0"
-                                      step="0.01"
-                                      [attr.aria-label]="category.label + ' for flat ' + house.number"
-                                      [(ngModel)]="categoryDrafts[category.id].amounts[house.id]"
-                                      [ngModelOptions]="{ standalone: true }"
-                                    />
-                                  </td>
-                                }
-                                @if (groupAllocation(category.group) === 'usage') {
-                                  <td class="fg-secondary">Calculated on save</td>
-                                }
-                              </tr>
-                            }
-                          </tbody>
-                        </table>
-                      </div>
-                    }
-                  </div>
-                }
+                  }
+                </div>
               </div>
             </section>
           }
+        }
+      }
 
-          <div class="custom-columns-heading">
+      <section class="card surface-card monthly-card no-print">
+        <div class="card-body">
+          <div class="monthly-heading">
             <div>
-              <h3><i class="bi bi-columns-gap" aria-hidden="true"></i> Month-only expenses</h3>
-              <p class="small fg-secondary mb-0">
-                These expenses are saved for the selected month only.
-              </p>
+              <p class="eyebrow"><i class="bi bi-calendar3" aria-hidden="true"></i> MONTHLY OVERVIEW</p>
+              <h2>{{ monthLabel(selectedMonth()) }}</h2>
             </div>
-            <button
-              class="btn btn-outline theme-primary btn-sm"
-              type="button"
-              (click)="addCustomColumn()"
-            >
-              <i class="bi bi-plus-lg" aria-hidden="true"></i>
-              Add expense
-            </button>
-          </div>
-
-          @for (group of expenseGroups; track group.id) {
-            @if (customColumnsForGroup(group.id).length > 0) {
-              <section class="month-only-group mb-3">
-                <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
-                  <h4 class="h6 mb-0">{{ group.label }}</h4>
-                  <span
-                    class="allocation-tag"
-                    [class.allocation-tag-equal]="group.allocation === 'equal'"
-                    [class.allocation-tag-manual]="group.allocation === 'manual'"
-                    [class.allocation-tag-fixed]="group.allocation === 'fixed'"
-                    [class.allocation-tag-usage]="group.allocation === 'usage'"
-                  >
-                    {{ allocationLabel(group.allocation) }}
-                  </span>
-                </div>
-                @for (column of customColumnsForGroup(group.id); track column.id) {
-                  <div class="editor-section custom-column">
-                    <div class="d-flex gap-2 mb-1">
-                      <input
-                        class="form-control"
-                        [attr.aria-label]="'Expense label ' + $index"
-                        placeholder="Expense label"
-                        [(ngModel)]="column.label"
-                        [ngModelOptions]="{ standalone: true }"
-                      />
-                      <button
-                        class="btn btn-outline theme-danger"
-                        type="button"
-                        (click)="removeCustomColumn(column.id)"
-                      >
-                        <i class="bi bi-trash3" aria-hidden="true"></i>
-                        Remove
-                      </button>
-                    </div>
-                    <label class="form-label small mb-1" [for]="column.id + '-group'">
-                      Expense group
-                    </label>
-                    <select
-                      class="form-control form-control-sm mb-2"
-                      [id]="column.id + '-group'"
-                      [attr.aria-label]="'Expense group for ' + (column.label || 'month-only column')"
-                      [(ngModel)]="column.group"
-                      [ngModelOptions]="{ standalone: true }"
-                    >
-                      @for (option of expenseGroups; track option.id) {
-                        <option [value]="option.id">{{ option.label }}</option>
-                      }
-                    </select>
-                    @if (groupAllocation(column.group); as allocation) {
-                      <div class="d-flex align-items-center gap-2 mb-2">
-                        <span class="small fg-secondary">Group allocation</span>
-                        <span
-                          class="allocation-tag"
-                          [class.allocation-tag-equal]="allocation === 'equal'"
-                          [class.allocation-tag-manual]="allocation === 'manual'"
-                          [class.allocation-tag-fixed]="allocation === 'fixed'"
-                          [class.allocation-tag-usage]="allocation === 'usage'"
-                        >
-                          {{ allocationLabel(allocation) }}
-                        </span>
-                      </div>
-                    }
-                    @if (groupAllocation(column.group) === 'equal') {
-                      <label class="form-label small mb-1" [for]="column.id + '-total'">
-                        Total amount (₹)
-                      </label>
-                      <input
-                        class="form-control"
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        [id]="column.id + '-total'"
-                        [(ngModel)]="column.total"
-                        [ngModelOptions]="{ standalone: true }"
-                      />
-                    } @else if (groupAllocation(column.group) === 'fixed') {
-                      <label class="form-label small mb-1" [for]="column.id + '-fixed'">
-                        Amount per flat (₹)
-                      </label>
-                      <input
-                        class="form-control"
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        [id]="column.id + '-fixed'"
-                        [(ngModel)]="column.fixedAmount"
-                        [ngModelOptions]="{ standalone: true }"
-                      />
-                    } @else if (groupAllocation(column.group) === 'manual') {
-                      <div class="row g-2">
-                        @for (house of apartment.houses; track house.id) {
-                          <div class="col-6 md:col-3">
-                            <label class="form-label small" [for]="column.id + '-' + house.id">
-                              {{ house.number }} amount (₹)
-                            </label>
-                            <input
-                              class="form-control"
-                              type="number"
-                              min="0"
-                              step="0.01"
-                              [id]="column.id + '-' + house.id"
-                              [(ngModel)]="column.amounts[house.id]"
-                              [ngModelOptions]="{ standalone: true }"
-                            />
-                          </div>
-                        }
-                      </div>
-                    } @else if (groupAllocation(column.group) === 'usage') {
-                      <label class="form-label small mb-1" [for]="column.id + '-total'">
-                        Invoice total (₹)
-                      </label>
-                      <input
-                        class="form-control mb-2"
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        [id]="column.id + '-total'"
-                        [(ngModel)]="column.total"
-                        [ngModelOptions]="{ standalone: true }"
-                      />
-                      @if (column.group !== 'water') {
-                        <div class="row g-2">
-                          @for (house of apartment.houses; track house.id) {
-                            <div class="col-6 md:col-3">
-                              <label
-                                class="form-label small"
-                                [for]="column.id + '-' + house.id + '-usage'"
-                              >
-                                {{ house.number }} usage
-                              </label>
-                              <input
-                                class="form-control"
-                                type="number"
-                                min="0"
-                                step="any"
-                                [id]="column.id + '-' + house.id + '-usage'"
-                                [(ngModel)]="column.usage[house.id]"
-                                [ngModelOptions]="{ standalone: true }"
-                              />
-                            </div>
-                          }
-                        </div>
-                      }
-                    }
-                  </div>
-                }
-              </section>
-            }
-          }
-
-          <div class="payment-section">
-            <h3><i class="bi bi-check2-circle" aria-hidden="true"></i> Payment status</h3>
-            <div class="payment-list">
-            @for (house of apartment.houses; track house.id) {
-              <label
-                class="d-inline-flex align-items-center gap-2 rounded-pill border border-subtle px-3 py-2"
-              >
-                <input
-                  class="check"
-                  type="checkbox"
-                  [(ngModel)]="paidDraft[house.id]"
-                  [ngModelOptions]="{ standalone: true }"
-                />
-                <span>{{ house.number }} paid</span>
-              </label>
-            }
-            </div>
-          </div>
-
-          <div class="comment-section">
-            <h3><i class="bi bi-chat-left-text" aria-hidden="true"></i> Monthly comments</h3>
-            <label class="visually-hidden" for="monthly-comment">Comments for {{ monthLabel(selectedMonth()) }}</label>
-            <textarea
-              id="monthly-comment"
-              class="form-control"
-              rows="4"
-              maxlength="2000"
-              placeholder="Add notes or comments for this month"
-              [(ngModel)]="commentDraft"
-              [ngModelOptions]="{ standalone: true }"
-            ></textarea>
-          </div>
-
-          <div class="save-bar">
-            <button
-              class="btn btn-solid theme-primary"
-              type="button"
-              (click)="saveMonth()"
-              [disabled]="saving()"
-            >
-              <i class="bi bi-check2-circle" aria-hidden="true"></i>
-              {{ saving() ? 'Saving…' : 'Save monthly bill' }}
-            </button>
-          </div>
-        </div>
-      </section>
-    } @else {
-      @let selectedBill = billForSelectedMonth();
-      @if (selectedBill) {
-        <section class="card surface-card workspace-card summary-panel">
-          <div class="card-body">
-            <div class="section-heading">
-              <div class="d-flex align-items-center gap-2">
-                <span class="section-icon"><i class="bi bi-receipt" aria-hidden="true"></i></span>
-                <div>
-                  <p class="eyebrow">MONTHLY BREAKDOWN</p>
-                  <h2>Expense summary</h2>
-                </div>
-              </div>
+            <div class="monthly-actions">
               <button
-                class="btn btn-outline theme-secondary btn-sm"
+                class="btn btn-solid theme-primary"
                 type="button"
-                (click)="exportExpenseSummary(selectedBill)"
+                (click)="showEditor(selectedMonth())"
+                [disabled]="saving() || !canEditSelectedMonth()"
               >
-                <i class="bi bi-download" aria-hidden="true"></i>
-                Export CSV
+                <i class="bi bi-pencil-square" aria-hidden="true"></i>
+                Edit selected month’s bill
+              </button>
+              <button
+                class="btn btn-outline theme-secondary"
+                type="button"
+                (click)="prepareNextBill()"
+                [disabled]="saving()"
+              >
+                <i class="bi bi-calendar-plus" aria-hidden="true"></i>
+                {{ billToPrepareHasBill() ? 'Edit' : 'Prepare' }}
+                {{ monthLabel(billToPrepareMonth()) }} bill
+              </button>
+              <button
+                class="icon-button month-help-toggle"
+                type="button"
+                [attr.aria-expanded]="expandedMonthHelp()"
+                aria-controls="monthly-help"
+                [attr.aria-label]="expandedMonthHelp() ? 'Hide billing month help' : 'Show billing month help'"
+                [attr.title]="expandedMonthHelp() ? 'Hide billing month help' : 'Show billing month help'"
+                (click)="toggleMonthHelp()"
+              >
+                <i class="bi bi-info-circle" aria-hidden="true"></i>
               </button>
             </div>
-            <div class="row g-2 md:g-3">
-              @for (group of summaryGroups(selectedBill); track group.key) {
-                <div class="col-6 md:col-4 xl:col-3">
-                  <div class="summary-card">
-                    <div class="summary-card-body">
-                      <span class="small fg-secondary">{{ group.label }}</span>
-                      <strong class="text-lg fw-semibold">{{ money(group.totalCents) }}</strong>
-                      @if (group.categories.length > 1 || group.customColumns.length > 0) {
-                        <div class="small fg-secondary">
-                          @for (category of group.categories; track category.id) {
-                            <div>
-                              {{ category.label }}:
-                              {{ money(categoryTotal(selectedBill, category.id)) }}
-                            </div>
-                          }
-                          @for (column of group.customColumns; track column.id) {
-                            <div>
-                              {{ column.label }}:
-                              {{ money(customColumnTotal(column)) }}
-                            </div>
-                          }
-                        </div>
-                      }
-                      @let meterSummary = groupMeterSummary(selectedBill, group.categories);
-                      @if (meterSummary) {
-                        <div class="small fg-secondary">
-                          <div>
-                            Total units: {{ meterSummary.totalUnits.toFixed(2) }}
-                            {{ meterSummary.unitLabel }}
-                          </div>
-                          <div>
-                            Per unit:
-                            @if (meterSummary.unitPriceCents === null) {
-                              —
-                            } @else {
-                              {{ money(meterSummary.unitPriceCents) }} / {{ meterSummary.unitLabel }}
-                            }
-                          </div>
-                        </div>
-                      }
-                    </div>
-                  </div>
-                </div>
-              }
-              <div class="col-6 md:col-4 xl:col-3">
-                <div class="summary-card total-summary-card">
-                  <div class="summary-card-body">
-                    <span class="small fg-primary">Total maintenance</span>
-                    <strong class="text-lg fw-bold fg-emphasis-primary">{{
-                      money(maintenanceTotal(selectedBill))
-                    }}</strong>
-                  </div>
-                </div>
-              </div>
-            </div>
-            @if (selectedBill.comment?.trim()) {
-              <div class="monthly-comment">
-                <h3><i class="bi bi-chat-left-text" aria-hidden="true"></i> Monthly comments</h3>
-                <p>{{ selectedBill.comment }}</p>
-              </div>
-            }
           </div>
-        </section>
+          <p class="month-note" id="monthly-help" [hidden]="!expandedMonthHelp()">
+            Bills are postpaid: during December, complete November’s bill first. Prepare bills in
+            order; December becomes available after November is saved. A new bill uses the latest
+            earlier saved water readings, and reopening it refreshes them.
+          </p>
 
-        <section class="card surface-card workspace-card flat-bill-card">
-          <div class="card-body">
-            <div class="bill-heading">
-              <div>
-                <p class="eyebrow">PAYMENT DETAILS</p>
-                <h2>Flat-wise bill</h2>
-              </div>
-              @if (hasGroupedDetails(selectedBill)) {
-                <button
-                  class="icon-button flex-shrink-0"
-                  type="button"
-                  [attr.aria-expanded]="showGroupDetails()"
-                  [attr.aria-label]="showGroupDetails() ? 'Hide grouped charge details' : 'Show grouped charge details'"
-                  [attr.title]="showGroupDetails() ? 'Hide grouped charge details' : 'Show grouped charge details'"
-                  (click)="toggleGroupDetails()"
-                >
-                  <i class="bi bi-info-circle" aria-hidden="true"></i>
-                </button>
-              }
-            </div>
-            <div class="table-responsive bill-table-wrap">
-              <table class="table align-middle mb-0">
-                <thead>
-                  <tr>
-                    <th class="text-nowrap" scope="col">Flat no.</th>
-                    @for (group of summaryGroups(selectedBill); track group.key) {
-                      <th class="text-nowrap" scope="col">{{ group.label }}</th>
-                    }
-                    <th class="text-nowrap" scope="col">Total</th>
-                    <th class="text-nowrap" scope="col">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (house of apartment.houses; track house.id) {
-                    <tr>
-                      <th scope="row">{{ house.number }}</th>
-                      @for (group of summaryGroups(selectedBill); track group.key) {
-                        <td>
-                          @if (group.categories.length > 1 || group.customColumns.length > 0) {
-                            <div class="text-nowrap fw-semibold">
-                              {{ money(groupAmountForHouse(selectedBill, group.categories, house.id, group.customColumns)) }}
-                            </div>
-                            @if (showGroupDetails()) {
-                              <div class="small fg-secondary mt-1">
-                                @for (category of group.categories; track category.id) {
-                                  <div class="text-nowrap">
-                                    {{ category.label }}: {{ money(amountForHouse(selectedBill, category.id, house.id)) }}
-                                  </div>
-                                }
-                                @for (column of group.customColumns; track column.id) {
-                                  <div class="text-nowrap">
-                                    {{ column.label }}: {{ money(column.amountsCents[house.id] ?? 0) }}
-                                  </div>
-                                }
-                              </div>
-                            }
-                          } @else {
-                            <span class="text-nowrap fw-semibold">
-                              {{ money(groupAmountForHouse(selectedBill, group.categories, house.id, group.customColumns)) }}
-                            </span>
-                          }
-                        </td>
-                      }
-                      <td class="text-nowrap fw-semibold">
-                        {{ money(totalForHouse(selectedBill, house.id)) }}
-                      </td>
-                      <td>
-                        <span
-                          class="badge rounded-pill"
-                          [class.theme-success]="selectedBill.paid?.[house.id]"
-                          [class.theme-warning]="!selectedBill.paid?.[house.id]"
-                        >
-                          {{ selectedBill.paid?.[house.id] ? 'Paid' : 'Unpaid' }}
-                        </span>
-                      </td>
-                    </tr>
+          @if (monthOptions().length > 0) {
+            <div class="month-slider-bar">
+              <button
+                class="icon-button month-step-btn"
+                type="button"
+                [disabled]="!canStepMonth(-1)"
+                (click)="stepMonth(-1)"
+                aria-label="Older month"
+                title="Older month"
+              >
+                <i class="bi bi-chevron-left" aria-hidden="true"></i>
+              </button>
+              <div
+                #monthScroll
+                class="month-scroll d-flex flex-nowrap align-items-center gap-2 overflow-x-auto pb-1"
+                role="group"
+                aria-label="Choose a month"
+              >
+                @for (option of monthOptions(); track option.month) {
+                  @if (option.showYear) {
+                    <span class="month-year-tag">{{ option.year }}</span>
                   }
-                </tbody>
-              </table>
+                  <button
+                    class="btn btn-sm text-nowrap month-pill"
+                    [attr.data-month]="option.month"
+                    [class.btn-solid]="selectedMonth() === option.month"
+                    [class.theme-primary]="selectedMonth() === option.month"
+                    [class.btn-outline]="selectedMonth() !== option.month"
+                    [class.theme-secondary]="selectedMonth() !== option.month"
+                    [class.month-pill-preparable]="!option.hasBill && option.canAdd"
+                    [attr.aria-pressed]="selectedMonth() === option.month"
+                    [attr.aria-label]="
+                      monthLabel(option.month)
+                        + (option.totalCents !== null
+                          ? ', total ' + money(option.totalCents)
+                          : option.canAdd
+                            ? ', no bill yet, can add'
+                            : ', no bill available')
+                    "
+                    [attr.title]="
+                      monthLabel(option.month)
+                        + (option.totalCents !== null
+                          ? ' — ' + money(option.totalCents)
+                          : option.canAdd
+                            ? ' — no bill yet, can add'
+                            : ' — no bill available')
+                    "
+                    [disabled]="!option.hasBill && !option.canAdd"
+                    type="button"
+                    (click)="selectMonth(option.month)"
+                  >
+                    <span class="month-pill-top">
+                      <span>{{ monthShortLabel(option.month) }}</span>
+                      @if (option.hasBill) {
+                        <span class="month-dot" aria-hidden="true"></span>
+                      }
+                    </span>
+                    <span class="month-pill-amount">
+                      @if (option.totalCents !== null) {
+                        {{ money(option.totalCents) }}
+                      } @else if (option.canAdd) {
+                        Add bill
+                      } @else {
+                        —
+                      }
+                    </span>
+                  </button>
+                }
+              </div>
+              <button
+                class="icon-button month-step-btn"
+                type="button"
+                [disabled]="!canStepMonth(1)"
+                (click)="stepMonth(1)"
+                aria-label="Newer month"
+                title="Newer month"
+              >
+                <i class="bi bi-chevron-right" aria-hidden="true"></i>
+              </button>
             </div>
-            @if (showGroupDetails()) {
-              @for (meterGroup of meterReadingSummaries(selectedBill); track meterGroup.key) {
-                <section class="editor-section meter-summary">
-                  <div class="meter-summary-heading">
-                    <div>
-                      <p class="eyebrow">METER DETAILS</p>
-                      <h3>
-                        <i class="bi bi-speedometer2" aria-hidden="true"></i>
-                        {{ meterGroup.label }} readings by flat
-                      </h3>
-                    </div>
-                    <span class="badge theme-secondary">{{ meterGroup.unitLabel }}</span>
-                  </div>
-                  <div class="table-responsive meter-summary-table-wrap">
-                    <table class="table table-sm align-middle meter-summary-table">
-                      <thead class="text-wrap">
-                        <tr>
-                          <th scope="col">Flat</th>
-                          <th scope="col">Previous</th>
-                          <th scope="col">Current</th>
-                          <th scope="col">Difference ({{ meterGroup.unitLabel }})</th>
-                          <th scope="col">Total amount</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        @for (house of apartment.houses; track house.id) {
-                          @let reading = meterGroup.readings[house.id];
-                          <tr>
-                            <th scope="row">{{ house.number }}</th>
-                            <td>{{ reading?.previous ?? 0 }}</td>
-                            <td>{{ reading?.current ?? 0 }}</td>
-                            <td>
-                              <span class="meter-usage">
-                                {{ (reading?.current ?? 0) - (reading?.previous ?? 0) }}
-                              </span>
-                            </td>
-                            <td class="text-nowrap fw-semibold">{{ money(meterGroup.amountsCents[house.id] ?? 0) }}</td>
-                          </tr>
-                        }
-                      </tbody>
-                    </table>
-                  </div>
-                </section>
-              }
-            }
-          </div>
-        </section>
-      } @else {
-        <section class="card surface-card workspace-card empty-bill-card">
+          } @else {
+            <p class="fg-secondary mb-0">No months are available for this apartment’s start month.</p>
+          }
+        </div>
+      </section>
+
+      @if (showingTokenForm()) {
+        <section class="card surface-card workspace-card unlock-card no-print">
           <div class="card-body">
-            <span class="empty-state-icon"><i class="bi bi-receipt" aria-hidden="true"></i></span>
-            <h2>No bill for {{ monthLabel(selectedMonth()) }}</h2>
-            <p class="fg-secondary mb-0">
-              An apartment editor can add the current or next month’s bill using the editor token.
+            <h2><i class="bi bi-key" aria-hidden="true"></i> Unlock monthly editing</h2>
+            <p class="fg-secondary mb-2">
+              Enter the long editor token shared by the apartment admin. This token is checked by
+              Firestore rules when you save.
             </p>
+            <div class="row g-2">
+              <div class="col-12 md:col-8">
+                <label class="visually-hidden" for="editor-token">Editor token</label>
+                <input
+                  id="editor-token"
+                  class="form-control font-monospace"
+                  type="password"
+                  autocomplete="off"
+                  [(ngModel)]="editorToken"
+                  [ngModelOptions]="{ standalone: true }"
+                  placeholder="48-character editor token"
+                />
+              </div>
+              <div class="col-auto">
+                <button
+                  class="btn btn-solid theme-primary"
+                  type="button"
+                  (click)="unlockEditor()"
+                  [disabled]="saving()"
+                >
+                  <i class="bi bi-unlock" aria-hidden="true"></i>
+                  {{ saving() ? 'Checking…' : 'Continue' }}
+                </button>
+              </div>
+              <div class="col-auto">
+                <button
+                  class="btn btn-outline theme-secondary"
+                  type="button"
+                  (click)="cancelEditing()"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
           </div>
         </section>
       }
+
+      @if (editing()) {
+        <app-bill-editor
+          [apartment]="apartment"
+          [monthLabel]="monthLabel(selectedMonth())"
+          [isAdminDirectEdit]="isAppAdmin() && !editorToken"
+          [isNewBill]="isNewBillSelected()"
+          [saving]="saving()"
+          [expenseGroups]="expenseGroups"
+          [meterGroups]="meterReadingGroups()"
+          [expandedMeterHelp]="expandedMeterHelp()"
+          [categoryDrafts]="categoryDrafts"
+          [meterReadingDrafts]="meterReadingDrafts"
+          [customColumns]="customColumns"
+          [paidDraft]="paidDraft"
+          [commentDraft]="commentDraft"
+          [liveGrandTotalCents]="liveGrandTotalCents()"
+          [categoriesForGroupFn]="categoriesForGroupFn"
+          [groupAllocationFn]="groupAllocationFn"
+          [allocationLabelFn]="allocationLabelFn"
+          [customColumnsForGroupFn]="customColumnsForGroupFn"
+          [meterRowErrorFn]="meterRowErrorFn"
+          [meterReadingUsageFn]="meterReadingUsageFn"
+          [isQuantityRateCategoryFn]="isQuantityRateCategoryFn"
+          [ratePreviewFn]="ratePreviewFn"
+          [formatMoney]="formatMoneyFn"
+          (commentDraftChange)="commentDraft = $event"
+          (dirtyChange)="markEditorDirty()"
+          (toggleMeterHelpClicked)="toggleMeterHelp($event)"
+          (addCustomColumnClicked)="addCustomColumn()"
+          (removeCustomColumnClicked)="removeCustomColumn($event)"
+          (addRateItemClicked)="addRateItem($event)"
+          (removeRateItemClicked)="removeRateItem($event.categoryId, $event.itemId)"
+          (setAllPaidClicked)="setAllPaidStatus($event)"
+          (cancelClicked)="requestCancelEditing()"
+          (saveClicked)="saveMonth()"
+        />
+      } @else {
+        @let selectedBill = billForSelectedMonth();
+        @if (selectedBill) {
+          <app-bill-summary
+            [apartment]="apartment"
+            [bill]="selectedBill"
+            [summaryGroups]="summaryGroups(selectedBill)"
+            [collectionStats]="collectionStats(selectedBill)"
+            [monthDelta]="monthDelta(selectedBill)"
+            [maintenanceTotalCents]="maintenanceTotal(selectedBill)"
+            [formatMoney]="formatMoneyFn"
+            [formatMonthShort]="formatMonthShortFn"
+            [categoryTotalFn]="categoryTotalFn"
+            [categoryBreakdownFn]="categoryBreakdownFn"
+            [customColumnTotalFn]="customColumnTotalFn"
+            [groupMeterSummaryFn]="groupMeterSummaryFn"
+            (sharePdfClicked)="shareBillAsPdf(selectedBill)"
+          />
+
+          <app-flat-bill-table
+            [apartment]="apartment"
+            [bill]="selectedBill"
+            [summaryGroups]="summaryGroups(selectedBill)"
+            [meterReadingSummaries]="meterReadingSummaries(selectedBill)"
+            [collectionStats]="collectionStats(selectedBill)"
+            [pinnedFlatId]="pinnedFlatId()"
+            [hasGroupedDetails]="hasGroupedDetails(selectedBill)"
+            [showGroupDetails]="showGroupDetails()"
+            [formatMoney]="formatMoneyFn"
+            [totalForHouseFn]="totalForHouseFn"
+            [amountForHouseFn]="amountForHouseFn"
+            [groupAmountForHouseFn]="groupAmountForHouseFn"
+            (toggleDetailsClicked)="toggleGroupDetails()"
+          />
+        } @else {
+          <section class="card surface-card workspace-card empty-bill-card">
+            <div class="card-body">
+              <span class="empty-state-icon"><i class="bi bi-receipt" aria-hidden="true"></i></span>
+              <h2>No bill for {{ monthLabel(selectedMonth()) }}</h2>
+              <p class="fg-secondary mb-0">
+                An apartment editor can add the current or next month’s bill using the editor token.
+              </p>
+            </div>
+          </section>
+        }
+      }
     }
-  }
-</div>
+  </div>
 </div>

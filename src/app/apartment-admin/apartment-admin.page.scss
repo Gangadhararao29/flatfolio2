@@ -15,8 +15,6 @@
   padding-bottom: 3rem;
 }
 
-.apartment-admin-header,
-.brand-link,
 .back-link,
 .page-heading,
 .house-builder h2,
@@ -30,24 +28,6 @@
   align-items: center;
 }
 
-.apartment-admin-header {
-  min-height: 68px;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-bottom: 1.5rem;
-  border-bottom: 1px solid rgba(29, 41, 37, 0.1);
-}
-
-.brand-link {
-  gap: 0.65rem;
-  color: #173c31;
-  font-size: 1.25rem;
-  font-weight: 750;
-  letter-spacing: -0.06em;
-  text-decoration: none;
-}
-
-.brand-mark,
 .page-heading-icon,
 .section-icon {
   display: grid;
@@ -57,14 +37,6 @@
   border-radius: 0.75rem;
   color: #1f6f5c;
   background: #e8f1eb;
-}
-
-.brand-mark {
-  width: 2.35rem;
-  border-radius: 0.8rem;
-  color: #fff;
-  background: #1f6f5c;
-  font-size: 1.08rem;
 }
 
 .back-link {
@@ -194,6 +166,113 @@
 .house-row .form-control {
   flex: 1;
   min-width: 0;
+}
+
+.house-order-buttons {
+  display: inline-flex;
+  gap: 0.25rem;
+  flex: 0 0 auto;
+}
+
+.order-button {
+  display: grid;
+  width: 2.2rem;
+  height: 2.2rem;
+  place-items: center;
+  padding: 0;
+  border: 1px solid #dce5dc;
+  border-radius: 0.55rem;
+  color: #365747;
+  background: #fff;
+  cursor: pointer;
+}
+
+.order-button:hover:not(:disabled) {
+  border-color: #b7d0bc;
+  color: #1f6f5c;
+  background: #f2f7f2;
+}
+
+.order-button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.apartment-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.25rem;
+}
+
+.copy-link-button {
+  display: inline-grid;
+  flex: 0 0 auto;
+  place-items: center;
+  min-inline-size: max(2rem, var(--target-size));
+  min-block-size: max(2rem, var(--target-size));
+  aspect-ratio: 1;
+  padding: 0;
+  border: 1px solid #dce5dc;
+  border-radius: 0.55rem;
+  color: #365747;
+  background: #fff;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.copy-link-button:hover {
+  border-color: #b7d0bc;
+  color: #1f6f5c;
+  background: #f2f7f2;
+}
+
+.dirty-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.55rem;
+  border: 1px solid #f0dfb8;
+  border-radius: 999px;
+  color: #805a1c;
+  background: #fbf3e2;
+  font-size: 0.72rem;
+  font-weight: 650;
+}
+
+.onboarding-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.1rem 1.25rem;
+  border: 1px solid #b4d7c8;
+  border-radius: 1rem;
+  background: #eaf4ee;
+}
+
+.onboarding-copy {
+  min-width: 0;
+  flex: 1 1 20rem;
+}
+
+.onboarding-token {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  padding: 0.35rem 0.55rem;
+  border: 1px solid #cce3d6;
+  border-radius: 0.5rem;
+  color: #165646;
+  background: #fff;
+  font-size: 0.8rem;
+}
+
+.danger-zone-card {
+  border-color: #f0d7d2;
+  background: #fffaf9;
 }
 
 .remove-flat-button,
@@ -334,6 +413,7 @@
 }
 
 .back-link:focus-visible,
+.copy-link-button:focus-visible,
 .add-flat-button:focus-visible,
 .remove-flat-button:focus-visible {
   outline: 3px solid #6aa68a;
@@ -343,11 +423,6 @@
 @media (max-width: 640px) {
   .apartment-admin-container {
     padding-bottom: 1.5rem;
-  }
-
-  .apartment-admin-header {
-    min-height: 60px;
-    margin-bottom: 1.1rem;
   }
 
   .back-link {

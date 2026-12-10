@@ -1,0 +1,156 @@
+<section class="card surface-card workspace-card flat-bill-card">
+  <div class="card-body">
+    <div class="bill-heading">
+      <div>
+        <p class="eyebrow">PAYMENT DETAILS</p>
+        <h2 id="flat-bill-heading">Flat-wise bill</h2>
+      </div>
+      @if (hasGroupedDetails()) {
+        <button
+          class="icon-button flex-shrink-0 no-print"
+          type="button"
+          [attr.aria-expanded]="showGroupDetails()"
+          [attr.aria-label]="showGroupDetails() ? 'Hide grouped charge details' : 'Show grouped charge details'"
+          [attr.title]="showGroupDetails() ? 'Hide grouped charge details' : 'Show grouped charge details'"
+          (click)="toggleDetailsClicked.emit()"
+        >
+          <i class="bi" [class.bi-info-circle-fill]="showGroupDetails()" [class.bi-info-circle]="!showGroupDetails()" aria-hidden="true"></i>
+        </button>
+      }
+    </div>
+
+    <div class="table-responsive bill-table-wrap" tabindex="0" role="region" aria-labelledby="flat-bill-heading">
+      <table class="table align-middle mb-0 bill-table">
+        <thead>
+          <tr>
+            <th class="text-nowrap" scope="col">Flat no.</th>
+            @for (group of summaryGroups(); track group.key) {
+              <th class="text-nowrap" scope="col">{{ group.label }}</th>
+            }
+            <th class="text-nowrap" scope="col">Total</th>
+            <th class="text-nowrap" scope="col">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (house of apartment().houses; track house.id) {
+            <tr [class.pinned-flat-row]="pinnedFlatId() === house.id">
+              <th class="text-nowrap" scope="row">
+                {{ house.number }}
+                @if (pinnedFlatId() === house.id) {
+                  <i class="bi bi-pin-angle-fill text-success ms-1" aria-label="Pinned flat"></i>
+                }
+              </th>
+              @for (group of summaryGroups(); track group.key) {
+                <td>
+                  @if (group.categories.length > 1 || group.customColumns.length > 0) {
+                    <div class="text-nowrap fw-semibold num-cell">
+                      {{ formatMoney()(groupAmountForHouseFn()(bill(), group.categories, house.id, group.customColumns)) }}
+                    </div>
+                    @if (showGroupDetails()) {
+                      <div class="small fg-secondary mt-1 num-cell">
+                        @for (category of group.categories; track category.id) {
+                          <div class="text-nowrap">
+                            {{ category.label }}: {{ formatMoney()(amountForHouseFn()(bill(), category.id, house.id)) }}
+                          </div>
+                        }
+                        @for (column of group.customColumns; track column.id) {
+                          <div class="text-nowrap">
+                            {{ column.label }}: {{ formatMoney()(column.amountsCents[house.id] ?? 0) }}
+                          </div>
+                        }
+                      </div>
+                    }
+                  } @else {
+                    <span class="text-nowrap fw-semibold num-cell">
+                      {{ formatMoney()(groupAmountForHouseFn()(bill(), group.categories, house.id, group.customColumns)) }}
+                    </span>
+                  }
+                </td>
+              }
+              <td class="text-nowrap fw-semibold num-cell">
+                {{ formatMoney()(totalForHouseFn()(bill(), house.id)) }}
+              </td>
+              <td>
+                <span
+                  class="badge rounded-pill"
+                  [class.theme-success]="bill().paid?.[house.id]"
+                  [class.theme-warning]="!bill().paid?.[house.id]"
+                >
+                  {{ bill().paid?.[house.id] ? 'Paid' : 'Unpaid' }}
+                </span>
+              </td>
+            </tr>
+          }
+        </tbody>
+        @if (apartment().houses.length > 0) {
+          <tfoot>
+            <tr class="bill-totals-row">
+              <th class="text-nowrap" scope="row">Total</th>
+              @for (group of summaryGroups(); track group.key) {
+                <td class="text-nowrap fw-bold num-cell">
+                  {{ formatMoney()(group.totalCents) }}
+                </td>
+              }
+              <td class="text-nowrap fw-bold num-cell">
+                {{ formatMoney()(collectionStats()?.totalCents ?? 0) }}
+              </td>
+              <td class="small fg-secondary text-nowrap">
+                @if (collectionStats(); as stats) {
+                  {{ stats.paidCount }}/{{ stats.totalHouses }} paid
+                }
+              </td>
+            </tr>
+          </tfoot>
+        }
+      </table>
+    </div>
+
+    @if (showGroupDetails()) {
+      @for (meterGroup of meterReadingSummaries(); track meterGroup.key) {
+        <section class="meter-summary">
+          <div class="meter-summary-heading">
+            <div>
+              <p class="eyebrow">METER DETAILS</p>
+              <h3>
+                <i class="bi bi-speedometer2" aria-hidden="true"></i>
+                {{ meterGroup.label }} readings by flat
+              </h3>
+            </div>
+            <span class="badge theme-secondary">{{ meterGroup.unitLabel }}</span>
+          </div>
+          <div class="table-responsive meter-summary-table-wrap" tabindex="0" role="region" [attr.aria-label]="meterGroup.label + ' readings by flat'">
+            <table class="table table-sm align-middle mb-0 meter-summary-table">
+              <thead class="text-wrap">
+                <tr>
+                  <th class="text-nowrap" scope="col">Flat</th>
+                  <th scope="col">Previous</th>
+                  <th scope="col">Current</th>
+                  <th scope="col">Difference ({{ meterGroup.unitLabel }})</th>
+                  <th scope="col">Total amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (house of apartment().houses; track house.id) {
+                  @let reading = meterGroup.readings[house.id];
+                  <tr [class.pinned-flat-row]="pinnedFlatId() === house.id">
+                    <th class="text-nowrap" scope="row">{{ house.number }}</th>
+                    <td class="num-cell">{{ reading?.previous ?? 0 }}</td>
+                    <td class="num-cell">{{ reading?.current ?? 0 }}</td>
+                    <td>
+                      <span class="meter-usage num-cell">
+                        {{ (reading?.current ?? 0) - (reading?.previous ?? 0) }}
+                      </span>
+                    </td>
+                    <td class="text-nowrap fw-semibold num-cell">
+                      {{ formatMoney()(meterGroup.amountsCents[house.id] ?? 0) }}
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      }
+    }
+  </div>
+</section>

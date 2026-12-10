@@ -1,0 +1,467 @@
+.workspace-card {
+  margin-bottom: 0.85rem;
+  border: 1px solid #e4eae3;
+  border-radius: 1rem;
+  background: #fff;
+  box-shadow: 0 8px 26px rgba(38, 67, 52, 0.055);
+}
+
+.workspace-card .card-body {
+  padding: clamp(0.9rem, 2.5vw, 1.35rem);
+}
+
+.eyebrow {
+  margin: 0 0 0.3rem;
+  color: #1f6f5c;
+  font-size: 0.67rem;
+  font-weight: 750;
+  letter-spacing: 0.1em;
+}
+
+.editor-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.8rem;
+  margin-bottom: 0.9rem;
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid #edf0eb;
+}
+
+.editor-heading h2 {
+  margin: 0;
+  color: #23392f;
+  font-size: clamp(1.1rem, 2vw, 1.35rem);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+}
+
+.editor-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.4rem;
+  overflow-x: auto;
+  margin-bottom: 1rem;
+  padding-bottom: 0.25rem;
+  scrollbar-width: thin;
+}
+
+.editor-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex: 0 0 auto;
+  min-height: 2.4rem;
+  padding: 0.4rem 0.75rem;
+  border: 1px solid #dce5dc;
+  border-radius: 999px;
+  color: #365747;
+  background: #fff;
+  font-size: 0.8rem;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.editor-tab-active {
+  border-color: #1f6f5c;
+  color: #fff;
+  background: #1f6f5c;
+}
+
+.editor-section {
+  margin-bottom: 0.65rem;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid #e6ebe4;
+  border-radius: 0.8rem;
+  background: #fbfcfa;
+}
+
+.d-grid > .editor-section {
+  margin-bottom: 0;
+}
+
+.expense-group-editor + .expense-group-editor {
+  margin-top: 1rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid #e6ebe4;
+}
+
+.expense-group-heading {
+  margin: 0 0 0.5rem;
+  color: #293d32;
+  font-size: 0.98rem;
+  font-weight: 700;
+}
+
+.editor-section h3,
+.custom-columns-heading h3,
+.payment-section h3,
+.comment-section h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0 0 0.45rem;
+  color: #293d32;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.editor-section h3 i,
+.custom-columns-heading h3 i,
+.payment-section h3 i,
+.comment-section h3 i {
+  color: #1f6f5c;
+}
+
+.meter-card-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.65rem;
+}
+
+.meter-card-heading h3 {
+  margin: 0;
+}
+
+.meter-help-toggle {
+  flex: 0 0 auto;
+  border-radius: 0.55rem;
+  color: #1f6f5c;
+  background: #eaf4ee;
+}
+
+.meter-help {
+  max-width: 68rem;
+  margin: 0 0 0.65rem;
+  line-height: 1.5;
+}
+
+.category-editor-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  margin-bottom: 0.5rem;
+}
+
+.category-editor-heading:last-child {
+  margin-bottom: 0;
+}
+
+.category-editor-heading h3 {
+  margin: 0;
+  color: #293d32;
+  font-size: 0.96rem;
+  font-weight: 700;
+}
+
+.category-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.category-editor-heading .input-group {
+  width: min(12.5rem, 100%);
+  flex: 0 1 12.5rem;
+}
+
+.category-editor-heading .input-group-text,
+.category-editor-heading .form-control {
+  padding: 0.35rem 0.55rem;
+  font-size: 0.92rem;
+}
+
+.editor-table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.editor-table {
+  margin-bottom: 0;
+  font-size: 0.84rem;
+}
+
+.editor-table th,
+.editor-table td {
+  padding: 0.3rem 0.45rem;
+}
+
+.editor-table .form-control-sm {
+  padding: 0.25rem 0.5rem;
+}
+
+.rate-total-summary {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  padding: 0.25rem 0.65rem;
+  border: 1px solid #cfe4d8;
+  border-radius: 0.6rem;
+  background: #eaf4ee;
+}
+
+.rate-total-summary strong {
+  color: #165646;
+  font-size: 0.96rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.rate-items-list {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.rate-item-row {
+  display: grid;
+  grid-template-columns: minmax(4.25rem, 5.25rem) auto minmax(7rem, 10rem) auto auto;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.rate-qty-input,
+.rate-cost-group .form-control,
+.rate-cost-group .input-group-text {
+  padding: 0.28rem 0.45rem;
+  font-size: 0.88rem;
+}
+
+.rate-operator {
+  color: #5b6d62;
+  font-weight: 700;
+  text-align: center;
+}
+
+.rate-row-subtotal {
+  color: #293d32;
+  font-size: 0.82rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.rate-remove-btn {
+  color: #a63c32;
+  padding: 0.3rem;
+  border-radius: 0.45rem;
+  font-size: 0.88rem;
+}
+
+.rate-remove-btn:hover {
+  background: #fcecea;
+}
+
+.rate-actions {
+  display: flex;
+  justify-content: flex-start;
+  margin-top: 0.1rem;
+}
+
+.rate-add-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.25rem 0.6rem;
+  border-radius: 0.55rem;
+  font-size: 0.78rem;
+  font-weight: 650;
+}
+
+.editor-table thead {
+  color: #65756c;
+  font-size: 0.73rem;
+}
+
+.meter-row-invalid {
+  background: #fff6f5;
+}
+
+.inline-field-error {
+  margin-top: 0.25rem;
+  color: #b5473c;
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.custom-columns-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  margin: 1.2rem 0 0.65rem;
+}
+
+.custom-columns-heading h3 {
+  margin-bottom: 0.25rem;
+}
+
+.custom-column .d-flex {
+  align-items: center;
+}
+
+.custom-column .d-flex > input {
+  min-width: 0;
+}
+
+.payment-section {
+  margin-top: 1.2rem;
+}
+
+.payment-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.65rem;
+}
+
+.payment-bulk-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.payment-bulk-btn {
+  border: 1px solid #dce5dc;
+  border-radius: 0.55rem;
+  color: #1f6f5c;
+  background: #f4f8f4;
+  padding: 0.4rem 0.55rem;
+  font-size: 1rem;
+}
+
+.payment-bulk-btn:hover {
+  border-color: #b4d7c8;
+  background: #eaf4ee;
+  color: #165646;
+}
+
+.payment-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.payment-list label {
+  border-color: #e1e9e1 !important;
+  background: #fbfcfa;
+  color: #40574a;
+  font-size: 0.84rem;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.payment-list label:has(input:checked) {
+  border-color: #b4d7c8 !important;
+  background: #eaf4ee;
+  color: #165646;
+}
+
+.comment-section {
+  margin-top: 1.2rem;
+  padding: 0.9rem;
+  border: 1px solid #e6ebe4;
+  border-radius: 0.85rem;
+  background: #fbfcfa;
+}
+
+.comment-section textarea {
+  resize: vertical;
+  min-height: 6rem;
+  border-color: #dde5dd;
+  background: #fff;
+}
+
+.sticky-save-bar {
+  position: sticky;
+  bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid #cfe4d8;
+  border-radius: 0.85rem;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 10px 28px rgba(29, 41, 37, 0.14);
+}
+
+.save-bar-summary {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.save-bar-summary strong {
+  color: #165646;
+  font-size: 1.08rem;
+}
+
+.save-bar-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.save-bar-buttons .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 2.65rem;
+  border-radius: 0.7rem;
+  font-size: 0.86rem;
+  font-weight: 650;
+}
+
+@media (max-width: 640px) {
+  .form-control,
+  .form-control-sm {
+    min-height: 2.75rem;
+    font-size: 1rem;
+  }
+
+  .payment-list label {
+    min-height: 2.75rem;
+  }
+
+  .editor-section {
+    padding: 0.6rem 0.7rem;
+  }
+
+  .category-editor-heading {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .category-editor-heading .input-group {
+    width: 100%;
+    flex-basis: auto;
+  }
+
+  .rate-item-row {
+    grid-template-columns: minmax(3.75rem, 4.5rem) auto minmax(0, 1fr) auto;
+  }
+
+  .rate-row-subtotal {
+    grid-column: 1 / -2;
+    font-size: 0.78rem;
+    color: #4b6154;
+  }
+
+  .save-bar-buttons {
+    width: 100%;
+    display: grid;
+    grid-template-columns: auto 1fr;
+  }
+}

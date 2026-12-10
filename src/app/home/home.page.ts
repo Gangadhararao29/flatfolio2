@@ -1,15 +1,44 @@
-import { Component, inject } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Component, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
+import { APP_VERSION } from '../app.config.constants';
 import { RecentApartmentsService } from '../services/recent-apartments.service';
+import { SiteHeaderComponent } from '../shared/site-header/site-header.component';
+
+export function parseApartmentLookupInput(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return null;
+  }
+
+  let candidate = trimmed;
+  if (/^https?:\/\//i.test(trimmed)) {
+    try {
+      const parsed = new URL(trimmed);
+      const segments = parsed.pathname.split('/').filter(Boolean);
+      candidate = segments[0] ?? '';
+    } catch {
+      return null;
+    }
+  } else if (trimmed.includes('/')) {
+    const segments = trimmed.split('/').filter(Boolean);
+    candidate = segments[segments.length - 1] ?? '';
+  }
+
+  if (!candidate || candidate === 'admin' || !/^[a-zA-Z0-9_-]{3,128}$/.test(candidate)) {
+    return null;
+  }
+  return candidate;
+}
 
 @Component({
   selector: 'app-home-page',
-  imports: [RouterLink],
+  imports: [FormsModule, RouterLink, SiteHeaderComponent],
   templateUrl: './home.page.html',
   styleUrl: './home.page.scss',
 })
 export class HomePage {
-  protected readonly version = '2026.11';
+  protected readonly version = APP_VERSION;
   protected readonly preview = {
     apartmentName: 'Maple Residency',
     location: 'Indiranagar',
@@ -56,6 +85,25 @@ export class HomePage {
     },
   ];
   private readonly recentApartmentStore = inject(RecentApartmentsService);
+  private readonly router = inject(Router);
   protected readonly recentApartments = this.recentApartmentStore.items;
   protected readonly recentApartmentsError = this.recentApartmentStore.storageError;
+  protected readonly lookupError = signal('');
+  protected apartmentLookup = '';
+
+  protected openApartmentByLookup(): void {
+    const apartmentId = parseApartmentLookupInput(this.apartmentLookup);
+    if (!apartmentId) {
+      this.lookupError.set('Enter a valid apartment ID or paste your Flatfolio link.');
+      return;
+    }
+    this.lookupError.set('');
+    void this.router.navigate(['/', apartmentId]);
+  }
+
+  protected removeRecentApartment(event: Event, apartmentId: string): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.recentApartmentStore.removeVisit(apartmentId);
+  }
 }

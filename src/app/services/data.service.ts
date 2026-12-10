@@ -92,6 +92,9 @@ export function normalizeApartment(id: string, data: Record<string, unknown>): A
             ? Number(category['fixedAmountCents'])
             : 0,
           usageUnit: typeof category['usageUnit'] === 'string' ? category['usageUnit'] : '',
+          ...(typeof category['useQuantityRate'] === 'boolean'
+            ? { useQuantityRate: category['useQuantityRate'] }
+            : {}),
         }];
       })
     : [];
@@ -284,6 +287,36 @@ export class DataService {
       proofNonce,
     });
     await batch.commit();
+  }
+
+  async saveMonthAsAdmin(apartmentId: string, bill: MonthlyBill): Promise<void> {
+    const { firestore, db } = await this.firestore();
+    const { doc, setDoc } = firestore;
+    await setDoc(doc(db, 'apartments', apartmentId, 'months', bill.month), bill);
+  }
+
+  async deleteApartment(apartmentId: string): Promise<void> {
+    const { firestore, db } = await this.firestore();
+    const { collection, doc, getDocs, query, where, writeBatch } = firestore;
+
+    const [monthsSnap, tokensSnap] = await Promise.all([
+      getDocs(collection(db, 'apartments', apartmentId, 'months')),
+      getDocs(query(collection(db, 'apartmentEditorTokens'), where('apartmentId', '==', apartmentId))),
+    ]);
+
+    const refs = [
+      ...monthsSnap.docs.map((item) => item.ref),
+      ...tokensSnap.docs.map((item) => item.ref),
+      doc(db, 'apartments', apartmentId),
+    ];
+
+    for (let index = 0; index < refs.length; index += 450) {
+      const batch = writeBatch(db);
+      for (const ref of refs.slice(index, index + 450)) {
+        batch.delete(ref);
+      }
+      await batch.commit();
+    }
   }
 
   async verifyEditorToken(apartmentId: string, editorToken: string, monthId: string): Promise<void> {

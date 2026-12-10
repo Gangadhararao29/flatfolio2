@@ -1,7 +1,6 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
-
-const ADMIN_EMAIL = 'gangadhararao29@gmail.com';
+import { ADMIN_EMAIL } from '../app.config.constants';
 
 export const appAdminGuard: CanActivateFn = async () => {
   const router = inject(Router);
