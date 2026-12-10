@@ -8,11 +8,17 @@
           class="btn btn-outline theme-secondary btn-sm summary-pdf-btn no-print"
           type="button"
           (click)="sharePdfClicked.emit()"
+          [disabled]="pdfLoading()"
           aria-label="Share monthly bill as PDF"
           title="Share as PDF"
         >
-          <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>
-          <span>Share</span>
+          @if (pdfLoading()) {
+            <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+            <span>Preparing...</span>
+          } @else {
+            <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>
+            <span>Share</span>
+          }
         </button>
       </div>
       <div class="section-heading-bottom">

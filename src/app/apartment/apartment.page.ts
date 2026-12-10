@@ -68,6 +68,7 @@ import {
   FlatBillTableComponent,
   MeterReadingSummaryView,
 } from './flat-bill-table/flat-bill-table.component';
+import { BillPdfService } from './bill-pdf/bill-pdf.service';
 
 interface PendingConfirm {
   title: string;
@@ -127,6 +128,7 @@ export class ApartmentPage implements OnInit, OnDestroy {
   protected readonly selectedMonth = signal('');
   protected readonly loading = signal(true);
   protected readonly saving = signal(false);
+  protected readonly pdfLoading = signal(false);
   protected readonly showingTokenForm = signal(false);
   protected readonly editing = signal(false);
   protected readonly editorDirty = signal(false);
@@ -201,6 +203,7 @@ export class ApartmentPage implements OnInit, OnDestroy {
     private readonly route: ActivatedRoute,
     private readonly data: DataService,
     private readonly recentApartments: RecentApartmentsService,
+    private readonly billPdf: BillPdfService,
   ) {
     effect(() => {
       const month = this.selectedMonth();
@@ -407,9 +410,31 @@ export class ApartmentPage implements OnInit, OnDestroy {
     );
   }
 
-  protected shareBillAsPdf(_bill: MonthlyBill): void {
+  protected async shareBillAsPdf(bill: MonthlyBill): Promise<void> {
+    const apartment = this.apartment();
+    if (!apartment || this.pdfLoading()) {
+      return;
+    }
     this.error.set('');
-    this.notice.set('Share as PDF will be configured next.');
+    this.notice.set('');
+    this.pdfLoading.set(true);
+    try {
+      const result = await this.billPdf.sharePdf(apartment, bill);
+      if (result === 'shared') {
+        this.notice.set('Maintenance bill PDF shared.');
+      } else if (result === 'downloaded') {
+        this.notice.set('Maintenance bill PDF downloaded.');
+      }
+    } catch (error) {
+      console.error('Could not generate or share the maintenance bill PDF.', error);
+      this.error.set(
+        error instanceof Error
+          ? `Could not generate the PDF. ${error.message}`
+          : 'Could not generate the PDF.',
+      );
+    } finally {
+      this.pdfLoading.set(false);
+    }
   }
 
   protected async showEditor(monthId = currentMonthId()): Promise<void> {

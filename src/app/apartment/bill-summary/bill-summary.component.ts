@@ -28,6 +28,7 @@ export class BillSummaryComponent {
   readonly collectionStats = input<CollectionStats | null>(null);
   readonly monthDelta = input<{ deltaCents: number; previousMonth: string } | null>(null);
   readonly maintenanceTotalCents = input.required<number>();
+  readonly pdfLoading = input(false);
   readonly formatMoney = input.required<(cents: number) => string>();
   readonly formatMonthShort = input.required<(month: string) => string>();
   readonly categoryTotalFn = input.required<(bill: MonthlyBill, categoryId: string) => number>();
