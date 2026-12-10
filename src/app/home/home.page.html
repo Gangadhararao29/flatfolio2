@@ -1,6 +1,11 @@
 <div class="home-page" id="top">
   <div class="container home-container">
-    <app-site-header> </app-site-header>
+    <app-site-header>
+      <a class="admin-link" routerLink="/admin">
+        <i class="bi bi-shield-lock" aria-hidden="true"></i>
+        Admin sign in
+      </a>
+    </app-site-header>
 
     <main>
       <section class="hero" aria-labelledby="hero-title">
@@ -14,13 +19,13 @@
             easy-to-follow place.
           </p>
           <div class="hero-actions">
-            <a class="primary-action" href="#features">
+            <a class="admin-link" href="#features">
               Explore features
               <i class="bi bi-arrow-down-right" aria-hidden="true"></i>
             </a>
-            <a class="admin-link" routerLink="/admin">
-              <i class="bi bi-shield-lock" aria-hidden="true"></i>
-              Admin sign in
+            <a class="admin-link" routerLink="/rCb5gkFF5cLcWC6hgWR8">
+              Try app
+              <i class="bi bi-arrow-right" aria-hidden="true"></i>
             </a>
           </div>
 
@@ -203,14 +208,19 @@
               <i class="bi bi-chevron-down changelog-chevron" aria-hidden="true"></i>
             </summary>
             <div class="changelog-panel">
-              <p class="changelog-release">
-                <strong>v{{ version }}</strong> · Current release
-              </p>
-              <ul>
-                <li>Monthly bills with expense category breakdowns & live previews</li>
-                <li>Pinned flat summary, collection progress, and WhatsApp/PDF sharing</li>
-                <li>Apartment admin tools with safer confirmations and access controls</li>
-              </ul>
+              @for (release of changelogReleases; track release.version; let first = $first) {
+                <p class="changelog-release">
+                  <strong>v{{ release.version }}</strong>
+                  @if (first) {
+                    · Current release
+                  }
+                </p>
+                <ul>
+                  @for (change of release.changes; track change) {
+                    <li>{{ change }}</li>
+                  }
+                </ul>
+              }
             </div>
           </details>
         </div>

@@ -275,6 +275,44 @@
   background: #fffaf9;
 }
 
+.danger-zone-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.danger-zone-card .page-eyebrow {
+  color: #b5473c;
+}
+
+.danger-zone-copy {
+  min-width: 0;
+}
+
+.danger-zone-copy h2 {
+  color: #1d2925;
+}
+
+.danger-zone-copy p:last-child {
+  color: #7a877f;
+  line-height: 1.5;
+}
+
+.danger-zone-card .theme-danger {
+  flex: 0 0 auto;
+  border-color: #dc6b64;
+  color: #a63c32;
+  background: #fff;
+  white-space: nowrap;
+}
+
+.danger-zone-card .theme-danger:hover:not(:disabled) {
+  border-color: #b5473c;
+  color: #fff;
+  background: #b5473c;
+}
+
 .remove-flat-button,
 .add-flat-button,
 .primary-submit {
@@ -423,6 +461,15 @@
 @media (max-width: 640px) {
   .apartment-admin-container {
     padding-bottom: 1.5rem;
+  }
+
+  .danger-zone-layout {
+    grid-template-columns: 1fr;
+    gap: 0.85rem;
+  }
+
+  .danger-zone-card .theme-danger {
+    width: 100%;
   }
 
   .back-link {

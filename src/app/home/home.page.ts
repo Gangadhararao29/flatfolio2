@@ -39,6 +39,24 @@ export function parseApartmentLookupInput(raw: string): string | null {
 })
 export class HomePage {
   protected readonly version = APP_VERSION;
+  protected readonly changelogReleases = [
+    {
+      version: '2026.12',
+      changes: [
+        'Expanded billing with configurable expenses, allocation methods, and tanker multipliers',
+        'Added detailed bill summaries and improved PDF exports with rupee support',
+        'Refined apartment and admin workflows, payment visibility, and bill sharing',
+      ],
+    },
+    {
+      version: '2026.11',
+      changes: [
+        'Monthly bills with expense category breakdowns & live previews',
+        'Pinned flat summary, collection progress, and WhatsApp/PDF sharing',
+        'Apartment admin tools with safer confirmations and access controls',
+      ],
+    },
+  ];
   protected readonly preview = {
     apartmentName: 'Maple Residency',
     location: 'Indiranagar',
