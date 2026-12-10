@@ -196,7 +196,9 @@
     padding: 0.35rem 0.65rem;
     border: 1px solid #d6e2d8;
     background-image: none;
-    transition: border-color 140ms ease, background-color 140ms ease;
+    transition:
+      border-color 140ms ease,
+      background-color 140ms ease;
   }
 
   .pinned-flat-select:hover {
@@ -255,8 +257,19 @@
 
 .monthly-heading {
   justify-content: space-between;
-  gap: 0.8rem;
-  margin-bottom: 0.75rem;
+  gap: 0.85rem;
+  margin-bottom: 0.85rem;
+}
+
+.monthly-heading-main {
+  min-width: 0;
+}
+
+.monthly-title-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 0.2rem;
 }
 
 .monthly-heading h2,
@@ -273,14 +286,15 @@
   display: flex;
   align-items: center;
   gap: 0.35rem;
+  margin: 0;
 }
 
 .month-step-btn {
-  width: 2.25rem;
-  height: 2.75rem;
+  min-width: 2.5rem;
+  min-height: 2.75rem;
   flex: 0 0 auto;
   border: 1px solid #e1e9e1;
-  border-radius: 0.65rem;
+  border-radius: 0.7rem;
   color: #365747;
   background: #f4f8f4;
 }
@@ -299,7 +313,7 @@
 .monthly-actions {
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 0.55rem;
+  gap: 0.5rem;
 }
 
 .monthly-actions .btn,
@@ -309,20 +323,24 @@
   justify-content: center;
   gap: 0.45rem;
   min-height: 2.55rem;
+  padding: 0.48rem 0.9rem;
   border-radius: 0.7rem;
   font-size: 0.84rem;
   font-weight: 650;
+  white-space: nowrap;
 }
 
 .month-slider-bar {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.5rem;
 }
 
 .month-scroll {
   min-width: 0;
+  padding: 0.2rem 0.15rem 0.35rem;
+  scroll-padding-inline: 0.75rem;
   scroll-snap-type: x proximity;
   -webkit-overflow-scrolling: touch;
 }
@@ -344,12 +362,20 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.1rem;
-  min-width: 4.4rem;
-  padding: 0.38rem 0.68rem;
-  border-radius: 0.7rem;
+  gap: 0.12rem;
+  min-width: 4.75rem;
+  min-height: 3.1rem;
+  padding: 0.42rem 0.75rem;
+  border-radius: 0.75rem;
   line-height: 1.2;
   scroll-snap-align: center;
+}
+
+.month-pill:focus-visible,
+.month-step-btn:focus-visible,
+.month-help-toggle:focus-visible {
+  outline: 3px solid #6aa68a;
+  outline-offset: 2px;
 }
 
 .month-pill-top {
@@ -426,7 +452,7 @@
 }
 
 .month-note {
-  margin: 0.8rem 0 0.65rem;
+  margin: 0 0 0.75rem;
   max-width: 68rem;
   padding-left: 0.1rem;
   color: #68776e;
@@ -435,10 +461,21 @@
 }
 
 .month-help-toggle {
+  position: relative;
   flex: 0 0 auto;
+  min-width: 1.85rem;
+  min-height: 1.85rem;
+  padding: 0.2rem;
   border-radius: 0.55rem;
   color: #1f6f5c;
   background: #eaf4ee;
+  font-size: 0.95rem;
+}
+
+.month-help-toggle::after {
+  content: '';
+  position: absolute;
+  inset: -0.35rem;
 }
 
 .month-help-toggle:hover {
@@ -485,6 +522,50 @@
   outline-offset: 3px;
 }
 
+@media (max-width: 991.98px), (pointer: coarse) {
+  .monthly-actions .btn,
+  .month-step-btn {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  .month-help-toggle {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    font-size: 1.05rem;
+  }
+
+  .month-help-toggle::after {
+    inset: 0;
+  }
+
+  .month-pill {
+    min-width: 5rem;
+    min-height: 3.25rem;
+    padding: 0.45rem 0.78rem;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .monthly-heading {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .monthly-title-bar {
+    justify-content: space-between;
+  }
+
+  .monthly-actions {
+    justify-content: flex-start;
+    width: 100%;
+  }
+
+  .monthly-actions .btn {
+    flex: 1 1 auto;
+  }
+}
+
 @media (max-width: 640px) {
   .admin-link,
   .monthly-actions .btn,
@@ -519,26 +600,7 @@
   }
 
   .month-slider-bar {
-    gap: 0.3rem;
-  }
-
-  .month-step-btn {
-    width: 2rem;
-  }
-
-  .monthly-heading {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .monthly-actions {
-    display: grid;
-    width: 100%;
-    grid-template-columns: 1fr;
-  }
-
-  .monthly-actions .btn {
-    width: 100%;
+    gap: 0.35rem;
   }
 
   .unlock-card .row .col-auto {

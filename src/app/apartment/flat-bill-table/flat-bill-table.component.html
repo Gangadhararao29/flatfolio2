@@ -68,7 +68,7 @@
                 </td>
               }
               <td class="text-nowrap fw-semibold num-cell">
-                {{ formatMoney()(totalForHouseFn()(bill(), house.id)) }}
+                {{ roundedMoney(totalForHouseFn()(bill(), house.id)) }}
               </td>
               <td>
                 <span
@@ -92,7 +92,7 @@
                 </td>
               }
               <td class="text-nowrap fw-bold num-cell">
-                {{ formatMoney()(collectionStats()?.totalCents ?? 0) }}
+                {{ roundedMoney(collectionStats()?.totalCents ?? 0) }}
               </td>
               <td class="small fg-secondary text-nowrap">
                 @if (collectionStats(); as stats) {

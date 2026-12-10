@@ -1,5 +1,6 @@
 import { Apartment, DEFAULT_EXPENSE_GROUPS, MonthlyBill } from '../../models/models';
 import { buildBillPdfModel, roundUpRupees } from './bill-pdf-data';
+import { formatPdfReading } from './bill-pdf-layout';
 
 describe('bill PDF data transformation', () => {
   const apartment: Apartment = {
@@ -66,6 +67,7 @@ describe('bill PDF data transformation', () => {
     const model = buildBillPdfModel(apartment, bill, new Date('2026-12-10T00:00:00'));
 
     expect(model.apartmentName).toBe('Trinayani Nilayam');
+    expect(model.apartmentUrl).toBe('https://flatfolio2.web.app/apt-1');
     expect(model.billingMonth).toBe('2026-11');
     expect(model.comment).toBe('Pump serviced.');
     expect(model.commonExpenseTotalCents).toBe(10100);
@@ -99,9 +101,16 @@ describe('bill PDF data transformation', () => {
       meterReadings: undefined,
       customColumns: [],
     };
-    const model = buildBillPdfModel(apartment, missing);
+    const model = buildBillPdfModel(apartment, missing, new Date('2026-12-10T00:00:00'), 'https://example.com/');
+    expect(model.apartmentUrl).toBe('https://example.com/apt-1');
     expect(model.flatRows[0].previousReading).toBe(0);
     expect(model.flatRows[0].currentReading).toBe(0);
     expect(model.flatRows[0].consumption).toBe(0);
+  });
+
+  it('formats meter readings cleanly without trailing decimals on whole numbers', () => {
+    expect(formatPdfReading(100)).toBe('100');
+    expect(formatPdfReading(100.5)).toBe('100.50');
+    expect(formatPdfReading(Number.NaN)).toBe('0');
   });
 });

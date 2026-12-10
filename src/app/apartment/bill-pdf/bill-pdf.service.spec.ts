@@ -1,0 +1,139 @@
+import { Apartment, DEFAULT_EXPENSE_GROUPS, MonthlyBill } from '../../models/models';
+import { BillPdfService } from './bill-pdf.service';
+
+describe('BillPdfService', () => {
+  const apartment: Apartment = {
+    id: 'apt-1',
+    uniqueId: 'apt-1',
+    name: 'Trinayani Nilayam',
+    location: 'Hyderabad',
+    startMonth: '2026-10',
+    houses: [
+      { id: 'h1', number: '101' },
+      { id: 'h2', number: '102' },
+    ],
+    groups: DEFAULT_EXPENSE_GROUPS,
+    categories: [
+      { id: 'watchman', label: 'Watchman', group: 'common', fixedAmountCents: 0, usageUnit: '' },
+      {
+        id: 'tankers',
+        label: 'Tankers',
+        group: 'water',
+        fixedAmountCents: 0,
+        usageUnit: 'kL',
+        useQuantityRate: true,
+      },
+      { id: 'repairs', label: 'Repairs', group: 'others', fixedAmountCents: 0, usageUnit: '' },
+    ],
+    editorTokenVersion: 1,
+  };
+
+  const bill: MonthlyBill = {
+    month: '2026-11',
+    comment: 'Pump serviced and sump cleaned.',
+    entries: {
+      watchman: { h1: 5050, h2: 5050 },
+      tankers: { h1: 2501, h2: 2500 },
+      repairs: { h1: 1001, h2: 1000 },
+    },
+    totalsCents: { watchman: 10100, tankers: 5001, repairs: 2001 },
+    usage: { tankers: { h1: 10, h2: 20 } },
+    meterReadings: {
+      water: {
+        h1: { previous: 100, current: 110 },
+        h2: { previous: 200, current: 220 },
+      },
+    },
+    itemizedRates: {
+      tankers: [{ quantity: 2, unitCostCents: 250000 }],
+    },
+    paid: { h1: true, h2: false },
+    customColumns: [
+      {
+        id: 'generator',
+        label: 'Generator',
+        group: 'others',
+        amountsCents: { h1: 501, h2: 500 },
+      },
+    ],
+  };
+
+  function createServiceWithStubbedFont(): BillPdfService {
+    const service = new BillPdfService();
+    vi.spyOn(
+      service as unknown as { loadRupeeFont: () => Promise<void> },
+      'loadRupeeFont',
+    ).mockResolvedValue();
+    return service;
+  }
+
+  async function readBlobText(blob: Blob): Promise<string> {
+    if (typeof blob.text === 'function') {
+      return blob.text();
+    }
+    return new Response(blob).text();
+  }
+
+  it('generates a PDF with footer brand logo text, clickable apartment URL, and no payment status', async () => {
+    const service = createServiceWithStubbedFont();
+    const blob = await service.generateBlob(apartment, bill);
+
+    expect(blob.type).toBe('application/pdf');
+    expect(blob.size).toBeGreaterThan(1000);
+
+    const pdfContent = await readBlobText(blob);
+    expect(pdfContent.startsWith('%PDF-')).toBe(true);
+    expect(pdfContent).toContain('flatfolio');
+    expect(pdfContent).toContain('https://flatfolio2.web.app/apt-1');
+    expect(pdfContent).toContain('/URI (https://flatfolio2.web.app/apt-1)');
+    expect(pdfContent).toContain('2 x 2,500.00 = 5,000.00');
+    expect(pdfContent).not.toContain('Status');
+    expect(pdfContent).not.toContain('Pending');
+    expect(pdfContent).not.toContain('pending');
+  });
+
+  it('handles bills without water meter readings, comments, or paid flats', async () => {
+    const service = createServiceWithStubbedFont();
+    const minimalBill: MonthlyBill = {
+      month: '2026-11',
+      entries: { watchman: { h1: 5000, h2: 5000 } },
+      totalsCents: { watchman: 10000 },
+      usage: {},
+      paid: {},
+      customColumns: [],
+    };
+
+    const blob = await service.generateBlob(apartment, minimalBill);
+    const pdfContent = await readBlobText(blob);
+    expect(pdfContent.startsWith('%PDF-')).toBe(true);
+    expect(pdfContent).not.toContain('Water meter summary');
+  });
+
+  it('paginates cleanly across multiple pages for large apartments and long names', async () => {
+    const service = createServiceWithStubbedFont();
+    const houses = Array.from({ length: 36 }, (_, index) => ({
+      id: `h${index + 1}`,
+      number: `${101 + index}`,
+    }));
+    const largeApartment: Apartment = {
+      ...apartment,
+      name: 'Sri Venkateswara Residency Phase II Apartment Owners Welfare Association',
+      houses,
+    };
+    const largeEntries = Object.fromEntries(houses.map((house) => [house.id, 10000]));
+    const largeBill: MonthlyBill = {
+      month: '2026-11',
+      comment: 'Long monthly maintenance note '.repeat(12).trim(),
+      entries: { watchman: largeEntries },
+      totalsCents: { watchman: 360000 },
+      usage: {},
+      paid: Object.fromEntries(houses.map((house, i) => [house.id, i % 2 === 0])),
+      customColumns: [],
+    };
+
+    const blob = await service.generateBlob(largeApartment, largeBill);
+    const pdfContent = await readBlobText(blob);
+    expect(pdfContent.startsWith('%PDF-')).toBe(true);
+    expect(pdfContent).toContain('Page 2 of 2');
+  });
+});

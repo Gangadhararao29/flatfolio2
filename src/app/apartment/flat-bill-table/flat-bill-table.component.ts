@@ -26,6 +26,7 @@ export class FlatBillTableComponent {
   readonly hasGroupedDetails = input(false);
   readonly showGroupDetails = input(false);
   readonly formatMoney = input.required<(cents: number) => string>();
+  readonly formatRoundedMoney = input<(cents: number) => string>();
   readonly totalForHouseFn = input.required<(bill: MonthlyBill, houseId: string) => number>();
   readonly amountForHouseFn = input.required<
     (bill: MonthlyBill, categoryId: string, houseId: string) => number
@@ -40,4 +41,8 @@ export class FlatBillTableComponent {
   >();
 
   readonly toggleDetailsClicked = output<void>();
+
+  protected roundedMoney(cents: number): string {
+    return (this.formatRoundedMoney() ?? this.formatMoney())(cents);
+  }
 }

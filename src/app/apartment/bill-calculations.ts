@@ -7,6 +7,47 @@ import {
 } from '../models/models';
 import { allocateByUsage, allocateEqually, parseCentsInput } from '../services/billing';
 
+export function roundUpRupees(cents: number): number {
+  if (!Number.isFinite(cents)) {
+    return 0;
+  }
+  return Math.max(0, Math.ceil(cents / 100) * 100);
+}
+
+export function calculateRoundedFlatTotalCents(bill: MonthlyBill, houseId: string): number {
+  const categoryTotal = Object.values(bill.entries ?? {}).reduce(
+    (total, amounts) => total + (amounts[houseId] ?? 0),
+    0,
+  );
+  const customTotal = (bill.customColumns ?? []).reduce(
+    (total, column) => total + (column.amountsCents[houseId] ?? 0),
+    0,
+  );
+  return roundUpRupees(categoryTotal + customTotal);
+}
+
+export function calculateRoundedMaintenanceTotalCents(
+  bill: MonthlyBill,
+  houses: Apartment['houses'] = [],
+): number {
+  if (houses.length > 0) {
+    return houses.reduce(
+      (total, house) => total + calculateRoundedFlatTotalCents(bill, house.id),
+      0,
+    );
+  }
+  const categoryTotal = Object.values(bill.entries ?? {}).reduce(
+    (total, amounts) => total + Object.values(amounts).reduce((sum, amount) => sum + amount, 0),
+    0,
+  );
+  const customTotal = (bill.customColumns ?? []).reduce(
+    (total, column) =>
+      total + Object.values(column.amountsCents).reduce((sum, amount) => sum + amount, 0),
+    0,
+  );
+  return roundUpRupees(categoryTotal + customTotal);
+}
+
 export interface RateItemDraft {
   id: string;
   quantity: string | number | null;

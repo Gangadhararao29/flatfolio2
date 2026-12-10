@@ -4,6 +4,8 @@ import {
   MonthlyBill,
   RateQuantityItem,
 } from '../../models/models';
+import { roundUpRupees } from '../bill-calculations';
+import { BILL_PDF_LAYOUT } from './bill-pdf-layout';
 import {
   BillPdfAdditionalColumn,
   BillPdfFlatRow,
@@ -11,12 +13,7 @@ import {
   BillPdfQuantityRateRow,
 } from './bill-pdf.model';
 
-export function roundUpRupees(cents: number): number {
-  if (!Number.isFinite(cents)) {
-    return 0;
-  }
-  return Math.max(0, Math.ceil(cents / 100) * 100);
-}
+export { roundUpRupees };
 
 function categoryAmount(bill: MonthlyBill, categoryId: string, houseId?: string): number {
   if (houseId) {
@@ -85,6 +82,7 @@ export function buildBillPdfModel(
   apartment: Apartment,
   bill: MonthlyBill,
   exportDate = new Date(),
+  baseUrl = BILL_PDF_LAYOUT.appUrl,
 ): BillPdfModel {
   const groupLabel = (groupId: string): string =>
     apartment.groups.find((group) => group.id === groupId)?.label ?? groupId;
@@ -291,10 +289,17 @@ export function buildBillPdfModel(
   const monthText = formatMonth(bill.month);
   const apartmentSlug = safeFilenamePart(apartment.name) || 'apartment';
   const monthSlug = safeFilenamePart(monthText) || safeFilenamePart(bill.month) || 'bill';
+  const normalizedBaseUrl = (baseUrl || BILL_PDF_LAYOUT.appUrl).replace(/\/+$/, '');
+  const apartmentUrl = apartment.id ? `${normalizedBaseUrl}/${apartment.id}` : normalizedBaseUrl;
+  const totalMaintenanceCents = flatRows.reduce(
+    (total, flat) => total + flat.displayedMaintenanceCents,
+    0,
+  );
 
   return {
     apartmentName: apartment.name,
     apartmentLocation: apartment.location,
+    apartmentUrl,
     billingMonth: bill.month,
     exportDate: exportDateText,
     documentTitle: `${apartment.name} - ${monthText} Maintenance Bill`,
@@ -333,10 +338,7 @@ export function buildBillPdfModel(
         (total, flat) => total + flat.additionalChargesCents,
         0,
       ),
-      maintenanceCents: flatRows.reduce(
-        (total, flat) => total + flat.displayedMaintenanceCents,
-        0,
-      ),
+      maintenanceCents: totalMaintenanceCents,
     },
     quantityRateItems,
   };

@@ -451,27 +451,6 @@ export class ApartmentAdminPage implements OnInit {
     this.billingDirty.set(true);
   }
 
-  protected moveCategory(groupId: string, categoryId: string, delta: -1 | 1): void {
-    const groupCategories = this.categoriesForGroup(groupId);
-    const localIndex = groupCategories.findIndex((category) => category.id === categoryId);
-    const targetLocalIndex = localIndex + delta;
-    if (localIndex < 0 || targetLocalIndex < 0 || targetLocalIndex >= groupCategories.length) {
-      return;
-    }
-
-    const swapPartner = groupCategories[targetLocalIndex];
-    this.categories.update((categories) => {
-      const next = categories.slice();
-      const firstIndex = next.findIndex((category) => category.id === categoryId);
-      const secondIndex = next.findIndex((category) => category.id === swapPartner.id);
-      if (firstIndex >= 0 && secondIndex >= 0) {
-        [next[firstIndex], next[secondIndex]] = [next[secondIndex], next[firstIndex]];
-      }
-      return next;
-    });
-    this.billingDirty.set(true);
-  }
-
   protected updateFixedAmount(categoryId: string, amount: string): void {
     const value = Number(amount);
     if (Number.isFinite(value) && value >= 0) {

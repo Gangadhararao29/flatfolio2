@@ -1,16 +1,13 @@
 <div class="home-page" id="top">
   <div class="container home-container">
-    <app-site-header>
-      <a class="admin-link" routerLink="/admin">
-        <i class="bi bi-shield-lock" aria-hidden="true"></i>
-        <span>Admin</span>
-      </a>
-    </app-site-header>
+    <app-site-header> </app-site-header>
 
     <main>
       <section class="hero" aria-labelledby="hero-title">
         <div class="hero-copy">
-          <p class="eyebrow"><span class="eyebrow-dot"></span> A clearer way to manage apartment bills</p>
+          <p class="eyebrow">
+            <span class="eyebrow-dot"></span> A clearer way to manage apartment bills
+          </p>
           <h1 id="hero-title">Good neighbours deserve <span>clearer numbers.</span></h1>
           <p class="hero-description">
             Monthly maintenance, expense breakdowns, and flat-wise payment status — all in one
@@ -104,9 +101,14 @@
         </div>
 
         <div class="preview-wrap">
-          <article class="preview-card" aria-label="Illustrative apartment billing preview, not live data">
+          <article
+            class="preview-card"
+            aria-label="Illustrative apartment billing preview, not live data"
+          >
             <div class="preview-topline">
-              <span class="preview-brand"><i class="bi bi-buildings" aria-hidden="true"></i> Flatfolio</span>
+              <span class="preview-brand"
+                ><i class="bi bi-buildings" aria-hidden="true"></i> Flatfolio</span
+              >
               <span class="sample-label"><span></span> SAMPLE</span>
             </div>
             <div class="preview-heading">
@@ -124,7 +126,9 @@
             <div class="total-card">
               <div>
                 <p class="total-label">{{ preview.month }} · TOTAL MAINTENANCE</p>
-                <p class="total-amount">{{ preview.totalExpenses }} <span>across all flats</span></p>
+                <p class="total-amount">
+                  {{ preview.totalExpenses }} <span>across all flats</span>
+                </p>
               </div>
               <span class="total-icon"><i class="bi bi-receipt" aria-hidden="true"></i></span>
             </div>
@@ -148,7 +152,10 @@
                   <strong>Flat {{ preview.flatNumber }}</strong>
                 </span>
                 <span class="preview-flat-total">{{ preview.flatTotal }}</span>
-                <span class="preview-paid"><i class="bi bi-check-circle-fill" aria-hidden="true"></i> {{ preview.paymentStatus }}</span>
+                <span class="preview-paid"
+                  ><i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+                  {{ preview.paymentStatus }}</span
+                >
               </div>
             </div>
           </article>
@@ -178,7 +185,6 @@
           }
         </div>
       </section>
-
     </main>
 
     <footer class="site-footer">
@@ -197,7 +203,9 @@
               <i class="bi bi-chevron-down changelog-chevron" aria-hidden="true"></i>
             </summary>
             <div class="changelog-panel">
-              <p class="changelog-release"><strong>v{{ version }}</strong> · Current release</p>
+              <p class="changelog-release">
+                <strong>v{{ version }}</strong> · Current release
+              </p>
               <ul>
                 <li>Monthly bills with expense category breakdowns & live previews</li>
                 <li>Pinned flat summary, collection progress, and WhatsApp/PDF sharing</li>

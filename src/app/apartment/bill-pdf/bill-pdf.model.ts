@@ -50,6 +50,7 @@ export interface BillPdfFlatRow {
 export interface BillPdfModel {
   apartmentName: string;
   apartmentLocation: string;
+  apartmentUrl: string;
   billingMonth: string;
   exportDate: string;
   documentTitle: string;

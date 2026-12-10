@@ -44,6 +44,8 @@ import { ConfirmDialogComponent } from '../shared/confirm-dialog/confirm-dialog.
 import { SiteHeaderComponent } from '../shared/site-header/site-header.component';
 import { ToastComponent } from '../toast/toast.component';
 import {
+  calculateRoundedFlatTotalCents,
+  calculateRoundedMaintenanceTotalCents,
   CollectionStats,
   computeCollectionStats,
   formatBillShareSummary,
@@ -149,6 +151,7 @@ export class ApartmentPage implements OnInit, OnDestroy {
 
   // Stable bound callbacks for child components
   protected readonly formatMoneyFn = (cents: number): string => this.money(cents);
+  protected readonly formatRoundedMoneyFn = (cents: number): string => this.roundedMoney(cents);
   protected readonly formatMonthShortFn = (month: string): string => this.monthShortLabel(month);
   protected readonly categoryTotalFn = (bill: MonthlyBill, categoryId: string): number =>
     this.categoryTotal(bill, categoryId);
@@ -670,6 +673,15 @@ export class ApartmentPage implements OnInit, OnDestroy {
     }).format((cents ?? 0) / 100);
   }
 
+  protected roundedMoney(cents: number): string {
+    return new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: 'INR',
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    }).format((cents ?? 0) / 100);
+  }
+
   protected allocationLabel(allocation: AllocationMethod): string {
     const labels: Record<AllocationMethod, string> = {
       equal: 'Equal split',
@@ -946,15 +958,7 @@ export class ApartmentPage implements OnInit, OnDestroy {
   }
 
   protected totalForHouse(bill: MonthlyBill, houseId: string): number {
-    const categoryTotal = Object.values(bill.entries ?? {}).reduce(
-      (total, amounts) => total + (amounts[houseId] ?? 0),
-      0,
-    );
-    const customTotal = (bill.customColumns ?? []).reduce(
-      (total, column) => total + (column.amountsCents[houseId] ?? 0),
-      0,
-    );
-    return categoryTotal + customTotal;
+    return calculateRoundedFlatTotalCents(bill, houseId);
   }
 
   protected categoryTotal(bill: MonthlyBill, categoryId: string): number {
@@ -1120,16 +1124,7 @@ export class ApartmentPage implements OnInit, OnDestroy {
   }
 
   protected maintenanceTotal(bill: MonthlyBill): number {
-    const categoryTotal = Object.values(bill.entries ?? {}).reduce(
-      (total, amounts) => total + Object.values(amounts).reduce((sum, amount) => sum + amount, 0),
-      0,
-    );
-    const customTotal = (bill.customColumns ?? []).reduce(
-      (total, column) =>
-        total + Object.values(column.amountsCents).reduce((sum, amount) => sum + amount, 0),
-      0,
-    );
-    return categoryTotal + customTotal;
+    return calculateRoundedMaintenanceTotalCents(bill, this.apartment()?.houses);
   }
 
   protected draftFor(categoryId: string): CategoryDraft {

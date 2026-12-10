@@ -1,5 +1,7 @@
 import { Apartment, ChargeCategory, DEFAULT_EXPENSE_GROUPS, MonthlyBill } from '../models/models';
 import {
+  calculateRoundedFlatTotalCents,
+  calculateRoundedMaintenanceTotalCents,
   computeCollectionStats,
   computeMonthlyTrend,
   formatBillShareSummary,
@@ -142,5 +144,28 @@ describe('bill calculations and share helpers', () => {
 
     const incomplete = previewRateItemDraftsTotalCents([{ id: '1', quantity: '6', unitCost: '' }]);
     expect(incomplete.error).toContain('Enter both count and per-unit cost');
+  });
+
+  it('rounds final flat totals up to whole rupees and sums them for maintenance total', () => {
+    const fractionalBill: MonthlyBill = {
+      ...bill,
+      entries: {
+        watchman: { h1: 5050, h2: 5050 },
+        water: { h1: 2501, h2: 2500 },
+      },
+      customColumns: [
+        {
+          id: 'generator',
+          label: 'Generator',
+          group: 'others',
+          amountsCents: { h1: 501, h2: 500 },
+        },
+      ],
+    };
+
+    expect(calculateRoundedFlatTotalCents(fractionalBill, 'h1')).toBe(8100);
+    expect(calculateRoundedFlatTotalCents(fractionalBill, 'h2')).toBe(8100);
+    expect(calculateRoundedMaintenanceTotalCents(fractionalBill, apartment.houses)).toBe(16200);
+    expect(calculateRoundedMaintenanceTotalCents(fractionalBill)).toBe(16200);
   });
 });

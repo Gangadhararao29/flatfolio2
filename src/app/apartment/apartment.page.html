@@ -12,17 +12,10 @@
           <span>Copy link</span>
         </button>
       }
-      @if (isAppAdmin()) {
-        <a class="admin-link no-print" routerLink="/admin">
-          <i class="bi bi-shield-check" aria-hidden="true"></i>
-          Admin mode
-        </a>
-      } @else {
-        <a class="admin-link no-print" routerLink="/admin">
-          <i class="bi bi-shield-lock" aria-hidden="true"></i>
-          Admin
-        </a>
-      }
+      <a class="admin-link no-print" routerLink="/admin">
+        <i class="bi bi-shield-check" aria-hidden="true"></i>
+        Admin
+      </a>
     </app-site-header>
 
     @if (error()) {
@@ -46,29 +39,36 @@
       <div class="d-grid gap-3 mt-3" role="status" aria-label="Loading apartment">
         <div class="card surface-card p-3">
           <div class="d-flex align-items-center gap-3">
-            <div class="ff-skeleton" style="width: 3.2rem; height: 3.2rem;"></div>
+            <div class="ff-skeleton" style="width: 3.2rem; height: 3.2rem"></div>
             <div class="d-grid gap-2 flex-grow-1">
-              <div class="ff-skeleton" style="width: 40%; height: 1.4rem;"></div>
-              <div class="ff-skeleton" style="width: 28%; height: 0.9rem;"></div>
+              <div class="ff-skeleton" style="width: 40%; height: 1.4rem"></div>
+              <div class="ff-skeleton" style="width: 28%; height: 0.9rem"></div>
             </div>
           </div>
         </div>
         <div class="card surface-card p-3">
-          <div class="ff-skeleton mb-3" style="width: 35%; height: 1.2rem;"></div>
-          <div class="ff-skeleton" style="width: 100%; height: 6rem;"></div>
+          <div class="ff-skeleton mb-3" style="width: 35%; height: 1.2rem"></div>
+          <div class="ff-skeleton" style="width: 100%; height: 6rem"></div>
         </div>
       </div>
     } @else if (apartment(); as apartment) {
       <section class="card surface-card apartment-hero">
         <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-3">
           <div class="d-flex align-items-center gap-3 min-w-0">
-            <span class="apartment-hero-icon"><i class="bi bi-building" aria-hidden="true"></i></span>
+            <span class="apartment-hero-icon"
+              ><i class="bi bi-building" aria-hidden="true"></i
+            ></span>
             <div class="apartment-identity">
               <p class="eyebrow">APARTMENT BILLING</p>
               <h1>{{ apartment.name }}</h1>
               <div class="apartment-meta">
-                <span><i class="bi bi-geo-alt" aria-hidden="true"></i>{{ apartment.location }}</span>
-                <span><i class="bi bi-door-open" aria-hidden="true"></i>{{ apartment.houses.length }} flats</span>
+                <span
+                  ><i class="bi bi-geo-alt" aria-hidden="true"></i>{{ apartment.location }}</span
+                >
+                <span
+                  ><i class="bi bi-door-open" aria-hidden="true"></i
+                  >{{ apartment.houses.length }} flats</span
+                >
               </div>
             </div>
           </div>
@@ -98,11 +98,17 @@
       @if (!editing()) {
         @if (billForSelectedMonth(); as selectedBill) {
           @if (pinnedHouse(); as myFlat) {
-            <section class="card surface-card workspace-card my-flat-card" aria-label="Pinned flat summary">
+            <section
+              class="card surface-card workspace-card my-flat-card"
+              aria-label="Pinned flat summary"
+            >
               <div class="card-body">
                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
                   <div>
-                    <p class="eyebrow"><i class="bi bi-pin-angle-fill" aria-hidden="true"></i> YOUR FLAT · {{ monthLabel(selectedBill.month) }}</p>
+                    <p class="eyebrow">
+                      <i class="bi bi-pin-angle-fill" aria-hidden="true"></i> YOUR FLAT ·
+                      {{ monthLabel(selectedBill.month) }}
+                    </p>
                     <div class="d-flex align-items-center gap-2 flex-wrap">
                       <h2 class="h4 mb-0">Flat {{ myFlat.number }}</h2>
                       <span
@@ -114,13 +120,24 @@
                       </span>
                     </div>
                   </div>
-                  <span class="my-flat-total">{{ money(totalForHouse(selectedBill, myFlat.id)) }}</span>
+                  <span class="my-flat-total">{{
+                    roundedMoney(totalForHouse(selectedBill, myFlat.id))
+                  }}</span>
                 </div>
                 <div class="my-flat-groups">
                   @for (group of summaryGroups(selectedBill); track group.key) {
                     <div class="my-flat-group-chip">
                       <span>{{ group.label }}</span>
-                      <strong>{{ money(groupAmountForHouse(selectedBill, group.categories, myFlat.id, group.customColumns)) }}</strong>
+                      <strong>{{
+                        money(
+                          groupAmountForHouse(
+                            selectedBill,
+                            group.categories,
+                            myFlat.id,
+                            group.customColumns
+                          )
+                        )
+                      }}</strong>
                     </div>
                   }
                 </div>
@@ -133,9 +150,31 @@
       <section class="card surface-card monthly-card no-print">
         <div class="card-body">
           <div class="monthly-heading">
-            <div>
-              <p class="eyebrow"><i class="bi bi-calendar3" aria-hidden="true"></i> MONTHLY OVERVIEW</p>
-              <h2>{{ monthLabel(selectedMonth()) }}</h2>
+            <div class="monthly-heading-main">
+              <div class="monthly-title-bar">
+                <div>
+                  <div class="eyebrow">
+                    <i class="bi bi-calendar3" aria-hidden="true"></i>
+                    MONTHLY OVERVIEW
+                  </div>
+                  <h2>{{ monthLabel(selectedMonth()) }}</h2>
+                </div>
+                <button
+                  class="icon-button month-help-toggle"
+                  type="button"
+                  [attr.aria-expanded]="expandedMonthHelp()"
+                  aria-controls="monthly-help"
+                  [attr.aria-label]="
+                    expandedMonthHelp() ? 'Hide billing month help' : 'Show billing month help'
+                  "
+                  [attr.title]="
+                    expandedMonthHelp() ? 'Hide billing month help' : 'Show billing month help'
+                  "
+                  (click)="toggleMonthHelp()"
+                >
+                  <i class="bi bi-info-circle" aria-hidden="true"></i>
+                </button>
+              </div>
             </div>
             <div class="monthly-actions">
               <button
@@ -143,31 +182,31 @@
                 type="button"
                 (click)="showEditor(selectedMonth())"
                 [disabled]="saving() || !canEditSelectedMonth()"
+                [attr.aria-label]="
+                  (isNewBillSelected() ? 'Prepare bill' : 'Edit bill') +
+                  ' for ' +
+                  monthLabel(selectedMonth())
+                "
               >
-                <i class="bi bi-pencil-square" aria-hidden="true"></i>
-                Edit selected month’s bill
+                <i
+                  class="bi"
+                  [class.bi-calendar-plus]="isNewBillSelected()"
+                  [class.bi-pencil-square]="!isNewBillSelected()"
+                  aria-hidden="true"
+                ></i>
+                <span>{{ isNewBillSelected() ? 'Prepare bill' : 'Edit bill' }}</span>
               </button>
-              <button
-                class="btn btn-outline theme-secondary"
-                type="button"
-                (click)="prepareNextBill()"
-                [disabled]="saving()"
-              >
-                <i class="bi bi-calendar-plus" aria-hidden="true"></i>
-                {{ billToPrepareHasBill() ? 'Edit' : 'Prepare' }}
-                {{ monthLabel(billToPrepareMonth()) }} bill
-              </button>
-              <button
-                class="icon-button month-help-toggle"
-                type="button"
-                [attr.aria-expanded]="expandedMonthHelp()"
-                aria-controls="monthly-help"
-                [attr.aria-label]="expandedMonthHelp() ? 'Hide billing month help' : 'Show billing month help'"
-                [attr.title]="expandedMonthHelp() ? 'Hide billing month help' : 'Show billing month help'"
-                (click)="toggleMonthHelp()"
-              >
-                <i class="bi bi-info-circle" aria-hidden="true"></i>
-              </button>
+              @if (billToPrepareMonth() !== selectedMonth() && !billToPrepareHasBill()) {
+                <button
+                  class="btn btn-outline theme-secondary"
+                  type="button"
+                  (click)="prepareNextBill()"
+                  [disabled]="saving()"
+                >
+                  <i class="bi bi-calendar-plus" aria-hidden="true"></i>
+                  <span>Prepare {{ monthLabel(billToPrepareMonth()) }}</span>
+                </button>
+              }
             </div>
           </div>
           <p class="month-note" id="monthly-help" [hidden]="!expandedMonthHelp()">
@@ -181,16 +220,17 @@
               <button
                 class="icon-button month-step-btn"
                 type="button"
-                [disabled]="!canStepMonth(-1)"
-                (click)="stepMonth(-1)"
-                aria-label="Older month"
-                title="Older month"
+                [disabled]="!canStepMonth(1)"
+                (click)="stepMonth(1)"
+                aria-label="Newer month"
+                title="Newer month"
               >
                 <i class="bi bi-chevron-left" aria-hidden="true"></i>
               </button>
+
               <div
                 #monthScroll
-                class="month-scroll d-flex flex-nowrap align-items-center gap-2 overflow-x-auto pb-1"
+                class="month-scroll d-flex flex-nowrap align-items-center gap-2 overflow-x-auto"
                 role="group"
                 aria-label="Choose a month"
               >
@@ -199,7 +239,7 @@
                     <span class="month-year-tag">{{ option.year }}</span>
                   }
                   <button
-                    class="btn btn-sm text-nowrap month-pill"
+                    class="btn text-nowrap month-pill"
                     [attr.data-month]="option.month"
                     [class.btn-solid]="selectedMonth() === option.month"
                     [class.theme-primary]="selectedMonth() === option.month"
@@ -208,20 +248,20 @@
                     [class.month-pill-preparable]="!option.hasBill && option.canAdd"
                     [attr.aria-pressed]="selectedMonth() === option.month"
                     [attr.aria-label]="
-                      monthLabel(option.month)
-                        + (option.totalCents !== null
-                          ? ', total ' + money(option.totalCents)
-                          : option.canAdd
-                            ? ', no bill yet, can add'
-                            : ', no bill available')
+                      monthLabel(option.month) +
+                      (option.totalCents !== null
+                        ? ', total ' + roundedMoney(option.totalCents)
+                        : option.canAdd
+                          ? ', no bill yet, can add'
+                          : ', no bill available')
                     "
                     [attr.title]="
-                      monthLabel(option.month)
-                        + (option.totalCents !== null
-                          ? ' — ' + money(option.totalCents)
-                          : option.canAdd
-                            ? ' — no bill yet, can add'
-                            : ' — no bill available')
+                      monthLabel(option.month) +
+                      (option.totalCents !== null
+                        ? ' — ' + roundedMoney(option.totalCents)
+                        : option.canAdd
+                          ? ' — no bill yet, can add'
+                          : ' — no bill available')
                     "
                     [disabled]="!option.hasBill && !option.canAdd"
                     type="button"
@@ -235,7 +275,7 @@
                     </span>
                     <span class="month-pill-amount">
                       @if (option.totalCents !== null) {
-                        {{ money(option.totalCents) }}
+                        {{ roundedMoney(option.totalCents) }}
                       } @else if (option.canAdd) {
                         Add bill
                       } @else {
@@ -245,19 +285,22 @@
                   </button>
                 }
               </div>
+
               <button
                 class="icon-button month-step-btn"
                 type="button"
-                [disabled]="!canStepMonth(1)"
-                (click)="stepMonth(1)"
-                aria-label="Newer month"
-                title="Newer month"
+                [disabled]="!canStepMonth(-1)"
+                (click)="stepMonth(-1)"
+                aria-label="Older month"
+                title="Older month"
               >
                 <i class="bi bi-chevron-right" aria-hidden="true"></i>
               </button>
             </div>
           } @else {
-            <p class="fg-secondary mb-0">No months are available for this apartment’s start month.</p>
+            <p class="fg-secondary mb-0">
+              No months are available for this apartment’s start month.
+            </p>
           }
         </div>
       </section>
@@ -355,6 +398,7 @@
             [monthDelta]="monthDelta(selectedBill)"
             [maintenanceTotalCents]="maintenanceTotal(selectedBill)"
             [formatMoney]="formatMoneyFn"
+            [formatRoundedMoney]="formatRoundedMoneyFn"
             [formatMonthShort]="formatMonthShortFn"
             [categoryTotalFn]="categoryTotalFn"
             [categoryBreakdownFn]="categoryBreakdownFn"
@@ -374,6 +418,7 @@
             [hasGroupedDetails]="hasGroupedDetails(selectedBill)"
             [showGroupDetails]="showGroupDetails()"
             [formatMoney]="formatMoneyFn"
+            [formatRoundedMoney]="formatRoundedMoneyFn"
             [totalForHouseFn]="totalForHouseFn"
             [amountForHouseFn]="amountForHouseFn"
             [groupAmountForHouseFn]="groupAmountForHouseFn"
