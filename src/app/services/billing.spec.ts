@@ -5,11 +5,23 @@ describe('bill allocation', () => {
     expect(allocateEqually(100, ['a', 'b', 'c'])).toEqual({ a: 34, b: 33, c: 33 });
   });
 
+  it('splits negative amounts evenly without losing any amount', () => {
+    expect(allocateEqually(-100, ['a', 'b', 'c'])).toEqual({ a: -34, b: -33, c: -33 });
+  });
+
   it('allocates usage charges proportionally and preserves the invoice total', () => {
     expect(allocateByUsage(101, { a: 1, b: 2, c: 1 }, ['a', 'b', 'c'])).toEqual({
       a: 25,
       b: 51,
       c: 25,
+    });
+  });
+
+  it('allocates negative usage amounts proportionally and preserves the invoice total', () => {
+    expect(allocateByUsage(-101, { a: 1, b: 2, c: 1 }, ['a', 'b', 'c'])).toEqual({
+      a: -25,
+      b: -51,
+      c: -25,
     });
   });
 
@@ -46,10 +58,10 @@ describe('bill allocation', () => {
     );
   });
 
-  it('rejects negative and unsafe monetary inputs', () => {
-    expect(() => parseCentsInput(-1, 'Charge')).toThrow('Charge must be a non-negative amount.');
+  it('parses negative amounts and rejects unsafe monetary inputs', () => {
+    expect(parseCentsInput('-12.34', 'Charge')).toBe(-1234);
     expect(() => parseCentsInput(Number.MAX_VALUE, 'Charge')).toThrow(
-      'Charge must be a non-negative amount.',
+      'Charge must be a valid amount.',
     );
   });
 });
