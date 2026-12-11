@@ -1,1 +1,16 @@
+@if (updateAvailable()) {
+  <div class="app-toast-container app-update-container" aria-live="polite" aria-atomic="true">
+    <div class="toast show theme-success" role="status">
+      <div class="toast-body">
+        <span class="toast-status-icon" aria-hidden="true">
+          <i class="bi bi-arrow-clockwise"></i>
+        </span>
+        <span class="toast-message">A new version is available.</span>
+        <button class="btn btn-solid theme-primary btn-sm" type="button" (click)="reloadForUpdate()">
+          Reload to update
+        </button>
+      </div>
+    </div>
+  </div>
+}
 <router-outlet />

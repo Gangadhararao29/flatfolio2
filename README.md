@@ -156,6 +156,8 @@ firebase deploy --only hosting
 
 After the first successful deployment, Firebase will provide a Hosting URL such as `https://<project-id>.web.app`.
 
+The app checks for service-worker updates while it is open and shows a reload prompt when a new version is ready. Reloading applies that version without interrupting an active session.
+
 ## Project Structure
 
 ```text
