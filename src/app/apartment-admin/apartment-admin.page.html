@@ -35,7 +35,9 @@
           <div>
             <p class="page-eyebrow">APARTMENT SETUP</p>
             <h1>Add an apartment</h1>
-            <p class="page-description">Add the building details and flats to get started.</p>
+            <p class="page-description">
+              Add building details and flats; billing setup opens next.
+            </p>
           </div>
         </section>
       } @else if (apartment(); as currentApartment) {
@@ -47,8 +49,7 @@
               </p>
               <h2 class="h5 mb-1">{{ currentApartment.name }} access credentials</h2>
               <p class="small fg-secondary mb-2">
-                Share the resident link with flat owners and keep the 48-character editor code
-                private to bill editors.
+                Share the resident link with owners; keep the editor code private.
               </p>
               <code class="onboarding-token">{{ freshToken }}</code>
             </div>
@@ -75,7 +76,7 @@
       }
 
       <section class="card editor-card apartment-card mb-3">
-        <div class="card-body p-3 md:p-4">
+        <div class="card-body">
           @if (!isCreateMode && apartment(); as currentApartment) {
             <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
               <div>
@@ -98,7 +99,10 @@
                   }
                 </div>
                 <p class="small fg-secondary mb-0">
-                  {{ currentApartment.location }} · {{ houses.length }} flats
+                  @if (currentApartment.location) {
+                    {{ currentApartment.location }} ·
+                  }
+                  {{ houses.length }} flats
                 </p>
               </div>
               <div class="d-flex flex-wrap gap-2">
@@ -157,9 +161,7 @@
                 [max]="maxStartMonth"
                 required
               />
-              <div class="form-text">
-                The apartment page will show months from this month through the current month.
-              </div>
+              <div class="form-text">Shows months from this month onward.</div>
             </div>
             <div class="col-12">
               <section class="house-builder">
@@ -235,8 +237,8 @@
                 <p class="form-text mb-2">
                   {{
                     isCreateMode
-                      ? 'Example: G01, G02, 101, 102, 201, 202. Generated numbers can be edited below.'
-                      : 'Generating replaces the current flat list. Example: G01, G02, 101, 102, 201, 202. Edit or reorder flats below.'
+                      ? 'Auto-fills flats below (e.g. G01, 101, 102); edit or reorder anytime.'
+                      : 'Replaces current flats below (e.g. G01, 101, 102). Edit or reorder anytime.'
                   }}
                 </p>
                 <div class="d-grid gap-2">
@@ -314,7 +316,7 @@
 
       @if (!isCreateMode && apartment(); as currentApartment) {
         <section class="card editor-card billing-card mb-3">
-          <div class="card-body p-3 md:p-4">
+          <div class="card-body">
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
               <div class="d-flex flex-wrap align-items-center gap-2">
                 <h2 class="billing-title">
@@ -334,9 +336,8 @@
                 Add group
               </button>
             </div>
-            <p class="small fg-secondary mb-3">
-              Each group has one allocation method shared by all its expenses. Water usage-based
-              expenses share the Water meter readings; usage in other groups is entered per flat.
+            <p class="small fg-secondary">
+              Each group shares one split method and are grouped into one total
             </p>
 
             @for (group of groups(); track group.id) {
@@ -358,18 +359,14 @@
                         placeholder="Enter group name"
                       />
                     }
-                    <p class="small fg-secondary mb-0">
-                      {{
-                        group.id === 'water'
-                          ? 'Water usage categories can share meter readings.'
-                          : 'Expenses assigned to this group appear together in monthly summaries.'
-                      }}
-                    </p>
+                    @if (group.id === 'water') {
+                      <p class="small fg-secondary mb-0">Shares Water meter readings.</p>
+                    }
                   </div>
                   <div class="billing-group-controls">
                     <div>
                       <label class="form-label small mb-1" [for]="group.id + '-allocation'">
-                        Allocation method for {{ group.label || 'this group' }}
+                        Allocation method
                       </label>
                       <select
                         class="form-control form-control-caret"
@@ -532,8 +529,7 @@
               <p class="page-eyebrow text-danger mb-1">DANGER ZONE</p>
               <h2 class="h6 mb-1">Delete this apartment</h2>
               <p class="small fg-secondary mb-0">
-                Permanently removes {{ currentApartment.name }}, all saved monthly bills, and editor
-                access codes.
+                Deletes {{ currentApartment.name }}, all saved bills, and editor codes.
               </p>
             </div>
             <button

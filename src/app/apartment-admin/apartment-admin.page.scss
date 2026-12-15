@@ -11,8 +11,8 @@
 
 .apartment-admin-container {
   max-width: 1080px;
-  padding-top: 0.75rem;
-  padding-bottom: 3rem;
+  padding-top: 0.5rem;
+  padding-bottom: 2rem;
 }
 
 .back-link,
@@ -57,14 +57,14 @@
 }
 
 .page-heading {
-  align-items: flex-start;
-  gap: 0.9rem;
-  margin-bottom: 1rem;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
 }
 
 .page-heading-icon {
-  width: 2.8rem;
-  font-size: 1.15rem;
+  width: 2.5rem;
+  font-size: 1.05rem;
 }
 
 .page-eyebrow {
@@ -87,18 +87,17 @@
 }
 
 .page-description {
-  margin: 0.35rem 0 0;
+  margin: 0.25rem 0 0;
   color: #718078;
-  font-size: 0.86rem;
+  font-size: 0.84rem;
 }
 
-.page-description i,
 .page-eyebrow i {
   margin-right: 0.25rem;
 }
 
 .editor-card {
-  margin-bottom: 1rem;
+  margin-bottom: 0.75rem;
   border: 1px solid #e6ebe4;
   border-radius: 1rem;
   background: #fff;
@@ -106,11 +105,11 @@
 }
 
 .editor-card > .card-body {
-  padding: 1.25rem;
+  padding: 1rem;
 }
 
 .editor-form {
-  row-gap: 1rem !important;
+  row-gap: 0.75rem !important;
 }
 
 .editor-card .form-label {
@@ -141,7 +140,7 @@
 }
 
 .house-builder {
-  padding: 1rem;
+  padding: 0.85rem;
   border: 1px solid #e5ece3;
   border-radius: 0.85rem;
   background: #f8faf7;
@@ -149,7 +148,7 @@
 
 .house-builder h2 {
   gap: 0.5rem;
-  margin: 0 0 0.85rem;
+  margin: 0 0 0.6rem;
   color: #293d32;
   font-size: 0.95rem;
   font-weight: 700;
@@ -246,8 +245,8 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
-  padding: 1.1rem 1.25rem;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
   border: 1px solid #b4d7c8;
   border-radius: 1rem;
   background: #eaf4ee;
@@ -367,10 +366,6 @@
   background: #f2f7f2;
 }
 
-.billing-card .card-body {
-  padding-top: 1.1rem;
-}
-
 .billing-title {
   gap: 0.65rem;
   margin: 0;
@@ -386,8 +381,8 @@
 }
 
 .billing-group {
-  margin-top: 1rem;
-  padding: 1rem;
+  margin-top: 0.75rem;
+  padding: 0.85rem;
   border: 1px solid #e3ebe2;
   border-radius: 0.9rem;
   background: #f8faf7;
@@ -397,8 +392,8 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 0.75rem;
-  margin-bottom: 0.75rem;
+  gap: 0.65rem;
+  margin-bottom: 0.65rem;
 }
 
 .billing-group-identity {
@@ -429,7 +424,7 @@
 
 .category-card {
   height: 100%;
-  padding: 0.9rem;
+  padding: 0.75rem;
   border: 1px solid #e6ebe4;
   border-radius: 0.85rem;
   background: #fbfcfa;
@@ -439,7 +434,7 @@
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 0.65rem;
-  margin-top: 1rem;
+  margin-top: 0.75rem;
 }
 
 .loading-state {
@@ -492,25 +487,20 @@
   }
 
   .page-heading {
-    gap: 0.7rem;
-    margin-bottom: 0.8rem;
+    gap: 0.65rem;
+    margin-bottom: 0.65rem;
   }
 
   .page-heading-icon {
-    width: 2.4rem;
-  }
-
-  .page-description {
-    font-size: 0.8rem;
-    line-height: 1.45;
+    width: 2.25rem;
   }
 
   .editor-card > .card-body {
-    padding: 0.9rem;
+    padding: 0.8rem;
   }
 
   .billing-group {
-    padding: 0.75rem;
+    padding: 0.65rem;
   }
 
   .billing-group-heading {
@@ -534,11 +524,11 @@
   }
 
   .house-builder {
-    padding: 0.75rem;
+    padding: 0.65rem;
   }
 
   .apartment-card .d-flex.flex-wrap.justify-content-between {
-    margin-bottom: 0.85rem !important;
+    margin-bottom: 0.75rem !important;
   }
 
   .apartment-card .d-flex.flex-wrap.gap-2 {
@@ -546,6 +536,7 @@
   }
 
   .apartment-card .d-flex.flex-wrap.gap-2 > a,
+  .apartment-card .d-flex.flex-wrap.gap-2 > button,
   .billing-actions > button {
     flex: 1 1 auto;
   }

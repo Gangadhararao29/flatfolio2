@@ -6,6 +6,8 @@ import {
   computeMonthlyTrend,
   formatBillShareSummary,
   formatRateBreakdown,
+  formatRoundedRupeeAmount,
+  formatRupeeAmount,
   parseRateItemDrafts,
   previewCategoryAllocation,
   previewRateItemDraftsTotalCents,
@@ -69,6 +71,16 @@ describe('bill calculations and share helpers', () => {
     expect(equalPreview.error).toBeNull();
     expect(equalPreview.totalCents).toBe(20100);
     expect(equalPreview.amounts).toEqual({ h1: 10050, h2: 10050 });
+
+    const reversedEqualPreview = previewCategoryAllocation(
+      equalCat,
+      'equal',
+      { total: '1', amounts: {}, usage: {} },
+      ['h1', 'h2', 'h3'],
+      undefined,
+      true,
+    );
+    expect(reversedEqualPreview.amounts).toEqual({ h1: 33, h2: 33, h3: 34 });
 
     const waterCat: ChargeCategory = apartment.categories[1];
     const invalidWaterPreview = previewCategoryAllocation(
@@ -167,5 +179,18 @@ describe('bill calculations and share helpers', () => {
     expect(calculateRoundedFlatTotalCents(fractionalBill, 'h2')).toBe(8100);
     expect(calculateRoundedMaintenanceTotalCents(fractionalBill, apartment.houses)).toBe(16200);
     expect(calculateRoundedMaintenanceTotalCents(fractionalBill)).toBe(16200);
+  });
+
+  it('formats rupee amounts omitting .00 on whole rupees and keeping 2 decimals for paise', () => {
+    expect(formatRupeeAmount(5000, { currency: true })).toBe('₹50');
+    expect(formatRupeeAmount(5050, { currency: true })).toBe('₹50.50');
+    expect(formatRupeeAmount(5005, { currency: true })).toBe('₹50.05');
+    expect(formatRupeeAmount(3333.333, { currency: true })).toBe('₹33.33');
+    expect(formatRupeeAmount(29999.9, { currency: true })).toBe('₹300');
+    expect(formatRupeeAmount(-0.1, { currency: true })).toBe('₹0');
+    expect(formatRupeeAmount(500000)).toBe('5,000');
+    expect(formatRupeeAmount(500050)).toBe('5,000.50');
+    expect(formatRoundedRupeeAmount(5001, { currency: true })).toBe('₹51');
+    expect(formatRoundedRupeeAmount(5000, { currency: true })).toBe('₹50');
   });
 });

@@ -10,11 +10,13 @@
 }
 
 .apartment-container {
+  --pad-x: 1rem;
+  --pad-b: 3rem;
   max-width: 1160px;
-  padding: 0.65rem 1rem 3rem;
+  padding: 0.65rem max(var(--pad-x), env(safe-area-inset-right, 0px))
+    calc(var(--pad-b) + env(safe-area-inset-bottom, 0px)) max(var(--pad-x), env(safe-area-inset-left, 0px));
 }
 
-.admin-link,
 .apartment-hero .card-body,
 .apartment-meta,
 .monthly-heading,
@@ -32,42 +34,39 @@
   border-radius: 0.8rem;
 }
 
-.admin-link {
-  justify-content: center;
-  gap: 0.4rem;
-  padding: 0.5rem 0.75rem;
-  border-radius: 0.7rem;
-  color: #1f6f5c;
-  background: #e8f1eb;
-  font-size: 0.82rem;
-  font-weight: 650;
-  text-decoration: none;
-}
-
-.admin-link:hover {
-  color: #165646;
-  background: #dcebe1;
-}
-
-.header-action-btn {
+.header-icon-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.35rem;
-  padding: 0.45rem 0.7rem;
+  min-width: 2.5rem;
+  min-height: 2.5rem;
+  padding: 0.45rem;
   border: 1px solid #dce5dc;
   border-radius: 0.7rem;
   color: #365747;
   background: #fff;
-  font-size: 0.8rem;
-  font-weight: 650;
+  font-size: 1.05rem;
+  line-height: 1;
+  text-decoration: none;
   cursor: pointer;
 }
 
-.header-action-btn:hover {
+.header-icon-btn:hover {
   border-color: #b7d0bc;
   color: #1f6f5c;
   background: #f2f7f2;
+}
+
+.header-icon-btn-accent {
+  border-color: transparent;
+  color: #1f6f5c;
+  background: #e8f1eb;
+}
+
+.header-icon-btn-accent:hover {
+  border-color: transparent;
+  color: #165646;
+  background: #dcebe1;
 }
 
 .apartment-hero,
@@ -86,8 +85,8 @@
 
 .apartment-hero .card-body {
   flex-direction: row;
-  gap: 1rem;
-  padding: clamp(1rem, 3vw, 1.5rem);
+  gap: 0.85rem;
+  padding: clamp(0.85rem, 2.5vw, 1.35rem);
 }
 
 .apartment-hero-icon {
@@ -114,7 +113,7 @@
   color: #1d2925;
   font-size: clamp(1.55rem, 4vw, 2.2rem);
   font-weight: 700;
-  letter-spacing: -0.06em;
+  letter-spacing: -0.025em;
   line-height: 1.1;
   overflow-wrap: anywhere;
 }
@@ -127,7 +126,8 @@
   font-size: 0.82rem;
 }
 
-.apartment-meta span {
+.apartment-meta span,
+.pinned-flat-label {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
@@ -136,17 +136,14 @@
 .pinned-flat-picker {
   display: inline-flex;
   align-items: center;
-  gap: 0.55rem;
-  padding: 0.35rem 0.45rem 0.35rem 0.7rem;
+  gap: 0.45rem;
+  padding: 0.25rem 0.35rem 0.25rem 0.6rem;
   border: 1px solid #dce6dc;
   border-radius: 0.75rem;
   background: rgba(255, 255, 255, 0.9);
 }
 
 .pinned-flat-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
   flex: 0 0 auto;
   margin: 0;
   color: #465d50;
@@ -155,14 +152,15 @@
   white-space: nowrap;
 }
 
-.pinned-flat-label i {
+.pinned-flat-label i,
+.my-flat-meter-chip i,
+.unlock-card h2 i {
   color: #1f6f5c;
 }
 
 .pinned-flat-select {
   flex: 1 1 auto;
   min-width: 9.25rem;
-  // border-color: #d6e2d8;
   border-radius: 0.55rem;
   background-color: #f8faf7;
   color: #1d2925;
@@ -223,7 +221,6 @@
   .pinned-flat-select option {
     padding: 0.48rem 0.65rem;
     border-radius: 0.5rem;
-    color: #1d2925;
     font-size: 0.84rem;
     font-weight: 550;
     cursor: pointer;
@@ -235,33 +232,30 @@
     color: #165646;
   }
 
-  .pinned-flat-select option:checked {
-    background-color: #e8f1eb;
-    color: #165646;
-    font-weight: 700;
-  }
-
   .pinned-flat-select option::checkmark {
     color: #1f6f5c;
   }
 }
 
-.monthly-card {
+.my-flat-card,
+.monthly-card,
+.unlock-card {
   margin-bottom: 0.85rem;
 }
 
 .workspace-card .card-body,
 .monthly-card .card-body {
-  padding: clamp(0.9rem, 2.5vw, 1.35rem);
+  padding: clamp(0.75rem, 2.2vw, 1.2rem);
 }
 
 .monthly-heading {
   justify-content: space-between;
-  gap: 0.85rem;
-  margin-bottom: 0.85rem;
+  gap: 0.75rem;
+  margin-bottom: 0.55rem;
 }
 
 .monthly-heading-main {
+  flex: 1 1 auto;
   min-width: 0;
 }
 
@@ -313,7 +307,8 @@
 .monthly-actions {
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 0.5rem;
+  gap: 0.45rem;
+  margin-top: 0.45rem;
 }
 
 .monthly-actions .btn,
@@ -321,13 +316,21 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.45rem;
-  min-height: 2.55rem;
-  padding: 0.48rem 0.9rem;
+  gap: 0.4rem;
+  min-height: 2.5rem;
+  padding: 0.35rem 0.75rem;
   border-radius: 0.7rem;
   font-size: 0.84rem;
   font-weight: 650;
   white-space: nowrap;
+}
+
+.token-input-group .form-control {
+  font-size: max(1rem, 1em);
+}
+
+.token-visibility-btn {
+  min-width: 2.75rem;
 }
 
 .month-slider-bar {
@@ -371,6 +374,7 @@
   scroll-snap-align: center;
 }
 
+.header-icon-btn:focus-visible,
 .month-pill:focus-visible,
 .month-step-btn:focus-visible,
 .month-help-toggle:focus-visible {
@@ -410,7 +414,6 @@
 }
 
 .my-flat-card {
-  margin-bottom: 0.85rem;
   border-color: #b4d7c8;
   background: linear-gradient(120deg, #fff 55%, #edf6f0);
 }
@@ -432,23 +435,29 @@
 .my-flat-groups {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.45rem;
+  gap: 0.4rem;
 }
 
 .my-flat-group-chip {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.4rem 0.7rem;
+  gap: 0.45rem;
+  padding: 0.34rem 0.58rem;
   border: 1px solid #dce9df;
   border-radius: 0.65rem;
   background: #fff;
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   color: #40574a;
 }
 
 .my-flat-group-chip strong {
   font-variant-numeric: tabular-nums;
+}
+
+.my-flat-meter-chip span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
 }
 
 .month-note {
@@ -486,19 +495,11 @@
   display: none;
 }
 
-.unlock-card {
-  margin-bottom: 0.85rem;
-}
-
 .unlock-card h2 {
   display: flex;
   align-items: center;
   gap: 0.5rem;
   margin-bottom: 0.55rem;
-}
-
-.unlock-card h2 i {
-  color: #1f6f5c;
 }
 
 .empty-bill-card {
@@ -517,12 +518,8 @@
   margin-bottom: 0.4rem;
 }
 
-.admin-link:focus-visible {
-  outline: 3px solid #6aa68a;
-  outline-offset: 3px;
-}
-
 @media (max-width: 991.98px), (pointer: coarse) {
+  .header-icon-btn,
   .monthly-actions .btn,
   .month-step-btn {
     min-width: 2.75rem;
@@ -540,19 +537,15 @@
   }
 
   .month-pill {
-    min-width: 5rem;
-    min-height: 3.25rem;
-    padding: 0.45rem 0.78rem;
+    min-width: 4.5rem;
+    min-height: 2.95rem;
+    padding: 0.35rem 0.62rem;
   }
 }
 
 @media (max-width: 767.98px) {
-  .monthly-heading {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
   .monthly-title-bar {
+    width: 100%;
     justify-content: space-between;
   }
 
@@ -567,22 +560,41 @@
 }
 
 @media (max-width: 640px) {
-  .admin-link,
+  .header-icon-btn,
   .monthly-actions .btn,
-  .unlock-card .btn {
+  .unlock-card .btn,
+  .unlock-card .token-input-group .form-control {
     min-height: 2.75rem;
   }
 
   .apartment-container {
-    padding: 0.35rem 0.75rem 2.25rem;
+    --pad-x: 0.5rem;
+    --pad-b: 1.5rem;
+    padding-top: 0.25rem;
   }
 
   .apartment-hero {
-    margin-top: 0.75rem;
+    margin: 0.55rem 0 0.65rem;
   }
 
   .apartment-hero .card-body {
-    gap: 0.75rem;
+    gap: 0.65rem;
+    padding: 0.75rem;
+  }
+
+  .apartment-meta {
+    margin-top: 0.3rem;
+    gap: 0.3rem 0.75rem;
+  }
+
+  .my-flat-card,
+  .monthly-card,
+  .unlock-card {
+    margin-bottom: 0.65rem;
+  }
+
+  .month-scroll {
+    padding: 0.1rem 0 0.25rem;
   }
 
   .apartment-hero-icon {
@@ -609,6 +621,16 @@
 
   .unlock-card .row .col-auto .btn {
     width: 100%;
+  }
+}
+
+@media (max-width: 640px) and (pointer: coarse) {
+  .month-slider-bar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .month-step-btn {
+    display: none;
   }
 }
 

@@ -4,7 +4,11 @@ import {
   MonthlyBill,
   RateQuantityItem,
 } from '../../models/models';
-import { roundUpRupees } from '../bill-calculations';
+import {
+  calculateRoundedFlatTotalCents,
+  calculateRoundedMaintenanceTotalCents,
+  roundUpRupees,
+} from '../bill-calculations';
 import { BILL_PDF_LAYOUT } from './bill-pdf-layout';
 import {
   BillPdfAdditionalColumn,
@@ -226,7 +230,12 @@ export function buildBillPdfModel(
     const reading = readings?.[house.id];
     const previousReading = reading?.previous ?? 0;
     const currentReading = reading?.current ?? 0;
-    const consumption = Math.max(0, currentReading - previousReading);
+    const fallbackUsage = usageCategory ? bill.usage?.[usageCategory.id]?.[house.id] : undefined;
+    const consumption = readings
+      ? Math.max(0, currentReading - previousReading)
+      : Number.isFinite(fallbackUsage)
+        ? Math.max(0, fallbackUsage as number)
+        : 0;
 
     const waterChargesCents = waterCategories.reduce(
       (total, category) => total + categoryAmount(bill, category.id, house.id),
@@ -260,8 +269,7 @@ export function buildBillPdfModel(
       (total, column) => total + (column.amountsCents[house.id] ?? 0),
       0,
     );
-    const displayedMaintenanceCents =
-      roundUpRupees(waterChargesCents + commonChargesCents + additionalChargesCents);
+    const displayedMaintenanceCents = calculateRoundedFlatTotalCents(bill, house.id);
 
     return {
       serial: index + 1,
@@ -291,10 +299,9 @@ export function buildBillPdfModel(
   const monthSlug = safeFilenamePart(monthText) || safeFilenamePart(bill.month) || 'bill';
   const normalizedBaseUrl = (baseUrl || BILL_PDF_LAYOUT.appUrl).replace(/\/+$/, '');
   const apartmentUrl = apartment.id ? `${normalizedBaseUrl}/${apartment.id}` : normalizedBaseUrl;
-  const totalMaintenanceCents = flatRows.reduce(
-    (total, flat) => total + flat.displayedMaintenanceCents,
-    0,
-  );
+  const totalMaintenanceCents = apartment.houses.length > 0
+    ? calculateRoundedMaintenanceTotalCents(bill, apartment.houses)
+    : 0;
 
   return {
     apartmentName: apartment.name,

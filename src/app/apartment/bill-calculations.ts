@@ -14,6 +14,33 @@ export function roundUpRupees(cents: number): number {
   return Math.max(0, Math.ceil(cents / 100) * 100);
 }
 
+export function formatRupeeAmount(
+  cents: number,
+  options: { currency?: boolean; fractionDigits?: number } = {},
+): string {
+  const safeCents = Number.isFinite(cents) ? cents : 0;
+  const roundedCents = Math.round(safeCents);
+  const normalizedCents = roundedCents === 0 ? 0 : roundedCents;
+  const fractionDigits = options.fractionDigits ?? (normalizedCents % 100 === 0 ? 0 : 2);
+  const value = options.fractionDigits === undefined ? normalizedCents / 100 : safeCents / 100;
+
+  return new Intl.NumberFormat('en-IN', {
+    ...(options.currency ? { style: 'currency' as const, currency: 'INR' } : {}),
+    minimumFractionDigits: fractionDigits,
+    maximumFractionDigits: fractionDigits,
+  }).format(value === 0 ? 0 : value);
+}
+
+export function formatRoundedRupeeAmount(
+  cents: number,
+  options: { currency?: boolean } = {},
+): string {
+  return formatRupeeAmount(roundUpRupees(cents), {
+    ...options,
+    fractionDigits: 0,
+  });
+}
+
 export function calculateRoundedFlatTotalCents(bill: MonthlyBill, houseId: string): number {
   const categoryTotal = Object.values(bill.entries ?? {}).reduce(
     (total, amounts) => total + (amounts[houseId] ?? 0),
@@ -206,6 +233,7 @@ export function previewCategoryAllocation(
   },
   houseIds: string[],
   waterUsage?: Record<string, number>,
+  reverseRemainders = false,
 ): LiveAllocationPreview {
   if (houseIds.length === 0) {
     return { amounts: {}, totalCents: 0, error: null };
@@ -220,7 +248,11 @@ export function previewCategoryAllocation(
       }
       case 'equal': {
         const totalCents = parseCentsInput(draft.total, `${category.label} total`);
-        return { amounts: allocateEqually(totalCents, houseIds), totalCents, error: null };
+        return {
+          amounts: allocateEqually(totalCents, houseIds, reverseRemainders),
+          totalCents,
+          error: null,
+        };
       }
       case 'manual': {
         const amounts = Object.fromEntries(
@@ -250,7 +282,7 @@ export function previewCategoryAllocation(
                 return [id, value];
               }),
             );
-        const amounts = allocateByUsage(totalCents, usageMap, houseIds);
+        const amounts = allocateByUsage(totalCents, usageMap, houseIds, reverseRemainders);
         return { amounts, totalCents, error: null };
       }
     }

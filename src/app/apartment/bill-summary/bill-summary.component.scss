@@ -7,7 +7,7 @@
 }
 
 .workspace-card .card-body {
-  padding: clamp(0.9rem, 2.5vw, 1.35rem);
+  padding: clamp(0.75rem, 2.2vw, 1.2rem);
 }
 
 .section-heading {
@@ -64,10 +64,7 @@
   color: #23392f;
   font-size: clamp(1.02rem, 2.5vw, 1.35rem);
   font-weight: 700;
-  letter-spacing: -0.035em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  letter-spacing: -0.025em;
 }
 
 .summary-pdf-btn {
@@ -258,8 +255,13 @@
 }
 
 @media (max-width: 640px) {
+  .workspace-card {
+    margin-bottom: 0.65rem;
+  }
+
   .section-heading {
     column-gap: 0.55rem;
+    margin-bottom: 0.65rem;
   }
 
   .section-icon {
@@ -269,12 +271,17 @@
   }
 
   .summary-pdf-btn {
-    min-block-size: 2.2rem;
-    min-height: 2.2rem;
-    padding: 0.25rem 0.6rem;
+    min-block-size: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0.35rem 0.75rem;
   }
 
   .summary-card {
+    padding: 0.65rem;
+  }
+
+  .monthly-comment {
+    margin-top: 0.75rem;
     padding: 0.75rem;
   }
 }

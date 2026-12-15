@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { APP_VERSION } from '../app.config.constants';
@@ -99,9 +99,10 @@ export class HomePage {
       iconColor: 'feature-icon-green',
       number: '04 / ADMIN & RECORDS',
       title: 'Manage with confidence',
-      description: 'Set up apartments, control editor access, add monthly comments, and export detailed bills to CSV.',
+      description: 'Set up apartments, control editor access, add monthly comments, and share bills as PDF or CSV.',
     },
   ];
+  private readonly lookupInput = viewChild<ElementRef<HTMLInputElement>>('lookupInput');
   private readonly recentApartmentStore = inject(RecentApartmentsService);
   private readonly router = inject(Router);
   protected readonly recentApartments = this.recentApartmentStore.items;
@@ -113,10 +114,17 @@ export class HomePage {
     const apartmentId = parseApartmentLookupInput(this.apartmentLookup);
     if (!apartmentId) {
       this.lookupError.set('Enter a valid apartment ID or paste your Flatfolio link.');
+      this.lookupInput()?.nativeElement.focus();
       return;
     }
     this.lookupError.set('');
     void this.router.navigate(['/', apartmentId]);
+  }
+
+  protected clearLookup(): void {
+    this.apartmentLookup = '';
+    this.lookupError.set('');
+    this.lookupInput()?.nativeElement.focus();
   }
 
   protected removeRecentApartment(event: Event, apartmentId: string): void {

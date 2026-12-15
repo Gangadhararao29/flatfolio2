@@ -61,9 +61,20 @@ describe('BillPdfService', () => {
   function createServiceWithStubbedFont(): BillPdfService {
     const service = new BillPdfService();
     vi.spyOn(
-      service as unknown as { loadRupeeFont: () => Promise<void> },
-      'loadRupeeFont',
-    ).mockResolvedValue();
+      service as unknown as { getRupeeFontBase64: () => Promise<string> },
+      'getRupeeFontBase64',
+    ).mockResolvedValue('');
+    vi.spyOn(
+      service as unknown as {
+        createDoc: (
+          JsPdf: new (options: unknown) => unknown,
+          _model: unknown,
+          _font: string,
+          options: unknown,
+        ) => unknown;
+      },
+      'createDoc',
+    ).mockImplementation((JsPdf, _model, _font, options) => new JsPdf(options));
     return service;
   }
 
@@ -86,7 +97,11 @@ describe('BillPdfService', () => {
     expect(pdfContent).toContain('flatfolio');
     expect(pdfContent).toContain('https://flatfolio2.web.app/apt-1');
     expect(pdfContent).toContain('/URI (https://flatfolio2.web.app/apt-1)');
-    expect(pdfContent).toContain('2 x 2,500.00 = 5,000.00');
+    expect(pdfContent).toContain('2 x 2,500 = 5,000');
+    expect(pdfContent).toContain('50.50');
+    expect(pdfContent).toContain('25.01');
+    expect(pdfContent).toContain('101');
+    expect(pdfContent).not.toContain('101.00');
     expect(pdfContent).not.toContain('Status');
     expect(pdfContent).not.toContain('Pending');
     expect(pdfContent).not.toContain('pending');
@@ -135,5 +150,23 @@ describe('BillPdfService', () => {
     const pdfContent = await readBlobText(blob);
     expect(pdfContent.startsWith('%PDF-')).toBe(true);
     expect(pdfContent).toContain('Page 2 of 2');
+  });
+
+  it('generates a mobile single-page PDF with aligned rounding and card layout', async () => {
+    const service = createServiceWithStubbedFont();
+    const blob = await service.generateBlob(apartment, bill, { layout: 'mobile' });
+
+    expect(blob.type).toBe('application/pdf');
+    expect(blob.size).toBeGreaterThan(1000);
+
+    const pdfContent = await readBlobText(blob);
+    expect(pdfContent.startsWith('%PDF-')).toBe(true);
+    expect(pdfContent).toContain('flatfolio');
+    expect(pdfContent).toContain('All flats');
+    expect(pdfContent).toContain('2 x 2,500 = 5,000');
+    expect(pdfContent).toContain('50.50');
+    expect(pdfContent).toContain('25.01');
+    expect(pdfContent).toContain('182');
+    expect(pdfContent).not.toContain('101.00');
   });
 });

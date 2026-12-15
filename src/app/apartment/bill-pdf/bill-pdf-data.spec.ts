@@ -1,6 +1,6 @@
 import { Apartment, DEFAULT_EXPENSE_GROUPS, MonthlyBill } from '../../models/models';
 import { buildBillPdfModel, roundUpRupees } from './bill-pdf-data';
-import { formatPdfReading } from './bill-pdf-layout';
+import { formatPdfAmount, formatPdfReading } from './bill-pdf-layout';
 
 describe('bill PDF data transformation', () => {
   const apartment: Apartment = {
@@ -105,7 +105,15 @@ describe('bill PDF data transformation', () => {
     expect(model.apartmentUrl).toBe('https://example.com/apt-1');
     expect(model.flatRows[0].previousReading).toBe(0);
     expect(model.flatRows[0].currentReading).toBe(0);
-    expect(model.flatRows[0].consumption).toBe(0);
+    expect(model.flatRows[0].consumption).toBe(10);
+    expect(model.flatRows[1].consumption).toBe(20);
+  });
+
+  it('formats PDF amounts without .00 on whole rupees and with 2 decimals when paise are non-zero', () => {
+    expect(formatPdfAmount(10100)).toBe('101');
+    expect(formatPdfAmount(5050)).toBe('50.50');
+    expect(formatPdfAmount(2501)).toBe('25.01');
+    expect(formatPdfAmount(18200, 0)).toBe('182');
   });
 
   it('formats meter readings cleanly without trailing decimals on whole numbers', () => {

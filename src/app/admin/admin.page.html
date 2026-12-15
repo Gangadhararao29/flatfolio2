@@ -83,6 +83,7 @@
 
         @if (loading()) {
           <div class="apartment-list" role="status" aria-label="Loading apartments">
+            <span class="visually-hidden">Loading apartments...</span>
             @for (item of [1, 2, 3]; track item) {
               <div class="apartment-card skeleton-card" aria-hidden="true">
                 <div class="d-flex justify-content-between align-items-center gap-3 mb-3">
@@ -131,9 +132,11 @@
                         <h2>{{ apartment.name }}</h2>
                         <span class="flat-count">{{ apartment.houses.length }} flats</span>
                       </div>
-                      <p>
-                        <i class="bi bi-geo-alt" aria-hidden="true"></i>{{ apartment.location }}
-                      </p>
+                      @if (apartment.location) {
+                        <p>
+                          <i class="bi bi-geo-alt" aria-hidden="true"></i>{{ apartment.location }}
+                        </p>
+                      }
                     </div>
                   </div>
                   <div class="apartment-actions">
@@ -148,10 +151,7 @@
                   </div>
                 </div>
 
-                <section
-                  class="access-panel"
-                  [attr.aria-label]="'Editor access for ' + apartment.name"
-                >
+                <div class="access-panel">
                   <div class="access-heading">
                     <span><i class="bi bi-key" aria-hidden="true"></i> Editor access code</span>
                   </div>
@@ -165,11 +165,9 @@
                           class="code-icon-button"
                           type="button"
                           (click)="toggleCodeVisibility(apartment.id)"
-                          [attr.aria-label]="
-                            tokenVisible(apartment.id) ? 'Hide access code' : 'View access code'
-                          "
+                          aria-label="Show access code"
                           [attr.title]="
-                            tokenVisible(apartment.id) ? 'Hide access code' : 'View access code'
+                            tokenVisible(apartment.id) ? 'Hide access code' : 'Show access code'
                           "
                           [attr.aria-pressed]="tokenVisible(apartment.id)"
                         >
@@ -192,7 +190,7 @@
                   } @else {
                     <p class="no-code">No active code. Edit this apartment to issue one.</p>
                   }
-                </section>
+                </div>
               </article>
             }
           </div>

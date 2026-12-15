@@ -18,6 +18,7 @@ import {
   allocateEqually,
   calculateMeterUsage,
   parseCentsInput,
+  shouldReverseRemainders,
 } from '../services/billing';
 import { DataService } from '../services/data.service';
 import { firebaseApp } from '../services/firebase';
@@ -50,6 +51,8 @@ import {
   computeCollectionStats,
   formatBillShareSummary,
   formatRateBreakdown,
+  formatRoundedRupeeAmount,
+  formatRupeeAmount,
   LiveAllocationPreview,
   parseRateItemDrafts,
   previewCategoryAllocation,
@@ -137,6 +140,7 @@ export class ApartmentPage implements OnInit, OnDestroy {
   protected readonly error = signal('');
   protected readonly notice = signal('');
   protected readonly showGroupDetails = signal(false);
+  protected readonly showEditorToken = signal(false);
   protected readonly expandedMeterHelp = signal(new Set<string>());
   protected readonly expandedMonthHelp = signal(false);
   protected readonly pinnedFlatId = signal('');
@@ -328,6 +332,28 @@ export class ApartmentPage implements OnInit, OnDestroy {
     return this.apartment()?.houses.find((house) => house.id === flatId);
   }
 
+  protected pinnedFlatMeters(
+    bill: MonthlyBill,
+    houseId: string,
+  ): Array<{ key: string; label: string; previous: number; current: number; usage: number; unitLabel: string }> {
+    return this.meterReadingSummaries(bill).flatMap((group) => {
+      const reading = group.readings[houseId];
+      if (!reading) {
+        return [];
+      }
+      const previous = reading.previous ?? 0;
+      const current = reading.current ?? 0;
+      return [{
+        key: group.key,
+        label: group.label,
+        previous,
+        current,
+        usage: current - previous,
+        unitLabel: group.unitLabel,
+      }];
+    });
+  }
+
   protected setPinnedFlat(houseId: string): void {
     const apartment = this.apartment();
     this.pinnedFlatId.set(houseId);
@@ -362,6 +388,10 @@ export class ApartmentPage implements OnInit, OnDestroy {
     return houses.filter((house) => Boolean(this.paidDraft[house.id])).length;
   }
 
+  protected toggleEditorTokenVisibility(): void {
+    this.showEditorToken.update((show) => !show);
+  }
+
   protected copyApartmentLink(): void {
     const apartment = this.apartment();
     if (!apartment) {
@@ -391,23 +421,10 @@ export class ApartmentPage implements OnInit, OnDestroy {
       totalForHouse: (houseId) => this.totalForHouse(bill, houseId),
     });
 
-    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
-      try {
-        await navigator.share({
-          title: `${apartment.name} — ${this.monthLabel(bill.month)} Maintenance`,
-          text,
-          url,
-        });
-        return;
-      } catch (error) {
-        if (error instanceof DOMException && error.name === 'AbortError') {
-          return;
-        }
-      }
-    }
-
-    this.writeClipboard(
+    await this.shareOrCopyText(
+      `${apartment.name} — ${this.monthLabel(bill.month)} Maintenance`,
       text,
+      url,
       'Bill summary copied for sharing.',
       'Could not copy the bill summary.',
     );
@@ -459,6 +476,7 @@ export class ApartmentPage implements OnInit, OnDestroy {
     if (this.isAppAdmin()) {
       this.loadDraft(this.months().find((bill) => bill.month === monthId) ?? null);
       this.showingTokenForm.set(false);
+      this.showEditorToken.set(false);
       this.editing.set(true);
       return;
     }
@@ -476,6 +494,7 @@ export class ApartmentPage implements OnInit, OnDestroy {
       this.editorToken = savedToken;
       this.loadDraft(this.months().find((bill) => bill.month === monthId) ?? null);
       this.showingTokenForm.set(false);
+      this.showEditorToken.set(false);
       this.editing.set(true);
     } catch (error) {
       console.error('Could not verify the saved editor code.', error);
@@ -540,6 +559,7 @@ export class ApartmentPage implements OnInit, OnDestroy {
       this.saveEditorToken(apartment.id, token);
       this.loadDraft(this.months().find((bill) => bill.month === monthId) ?? null);
       this.showingTokenForm.set(false);
+      this.showEditorToken.set(false);
       this.editing.set(true);
     } catch (error) {
       console.error('Editor token verification failed.', error);
@@ -605,6 +625,7 @@ export class ApartmentPage implements OnInit, OnDestroy {
   protected cancelEditing(): void {
     this.editing.set(false);
     this.showingTokenForm.set(false);
+    this.showEditorToken.set(false);
     this.editorDirty.set(false);
     this.error.set('');
   }
@@ -666,20 +687,11 @@ export class ApartmentPage implements OnInit, OnDestroy {
   }
 
   protected money(cents: number): string {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
-      maximumFractionDigits: 2,
-    }).format((cents ?? 0) / 100);
+    return formatRupeeAmount(cents ?? 0, { currency: true });
   }
 
   protected roundedMoney(cents: number): string {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format((cents ?? 0) / 100);
+    return formatRoundedRupeeAmount(cents ?? 0, { currency: true });
   }
 
   protected allocationLabel(allocation: AllocationMethod): string {
@@ -785,6 +797,7 @@ export class ApartmentPage implements OnInit, OnDestroy {
       effectiveDraft,
       apartment.houses.map((house) => house.id),
       this.liveWaterUsageMap(),
+      shouldReverseRemainders(this.selectedMonth()),
     );
   }
 
@@ -1019,10 +1032,13 @@ export class ApartmentPage implements OnInit, OnDestroy {
     const savedUsage = usageCategory ? bill.usage?.[usageCategory.id] : undefined;
     const totalUnits = readings
       ? Object.values(readings).reduce(
-          (total, reading) => total + reading.current - reading.previous,
+          (total, reading) => total + Math.max(0, (reading.current ?? 0) - (reading.previous ?? 0)),
           0,
         )
-      : Object.values(savedUsage ?? {}).reduce((total, units) => total + units, 0);
+      : Object.values(savedUsage ?? {}).reduce(
+          (total, units) => total + (Number.isFinite(units) ? units : 0),
+          0,
+        );
     const totalCents = categories.reduce(
       (total, category) => total + this.categoryTotal(bill, category.id),
       0,
@@ -1146,6 +1162,28 @@ export class ApartmentPage implements OnInit, OnDestroy {
     this.editing.set(false);
     this.editorDirty.set(false);
     this.showingTokenForm.set(false);
+    this.showEditorToken.set(false);
+  }
+
+  private async shareOrCopyText(
+    title: string,
+    text: string,
+    url: string,
+    copiedMessage: string,
+    errorMessage: string,
+  ): Promise<void> {
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title, text, url });
+        return;
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') {
+          return;
+        }
+      }
+    }
+
+    this.writeClipboard(text, copiedMessage, errorMessage);
   }
 
   private openConfirm(config: PendingConfirm): void {
@@ -1207,6 +1245,7 @@ export class ApartmentPage implements OnInit, OnDestroy {
     this.notice.set('');
     this.apartment.set(null);
     this.pinnedFlatId.set('');
+    this.showEditorToken.set(false);
     try {
       const [apartment, months] = await Promise.all([
         this.data.getApartment(apartmentId),
@@ -1365,6 +1404,8 @@ export class ApartmentPage implements OnInit, OnDestroy {
   }
 
   private buildBill(apartment: Apartment): MonthlyBill {
+    const selectedMonth = this.selectedMonth();
+    const reverseRemainders = shouldReverseRemainders(selectedMonth);
     const entries: MonthlyBill['entries'] = {};
     const totalsCents: MonthlyBill['totalsCents'] = {};
     const usage: MonthlyBill['usage'] = {};
@@ -1411,7 +1452,11 @@ export class ApartmentPage implements OnInit, OnDestroy {
           } else {
             total = parseCentsInput(draft.total, `${category.label} total`);
           }
-          amounts = allocateEqually(total, apartment.houses.map((house) => house.id));
+          amounts = allocateEqually(
+            total,
+            apartment.houses.map((house) => house.id),
+            reverseRemainders,
+          );
           totalsCents[category.id] = total;
           break;
         }
@@ -1455,7 +1500,12 @@ export class ApartmentPage implements OnInit, OnDestroy {
               return [house.id, value];
             }),
           );
-          amounts = allocateByUsage(total, categoryUsage, apartment.houses.map((house) => house.id));
+          amounts = allocateByUsage(
+            total,
+            categoryUsage,
+            apartment.houses.map((house) => house.id),
+            reverseRemainders,
+          );
           usage[category.id] = categoryUsage;
           totalsCents[category.id] = total;
           break;
@@ -1482,7 +1532,11 @@ export class ApartmentPage implements OnInit, OnDestroy {
       switch (allocation) {
         case 'equal': {
           totalCents = parseCentsInput(column.total, `${label} total`);
-          amountsCents = allocateEqually(totalCents, apartment.houses.map((house) => house.id));
+          amountsCents = allocateEqually(
+            totalCents,
+            apartment.houses.map((house) => house.id),
+            reverseRemainders,
+          );
           break;
         }
         case 'manual': {
@@ -1515,7 +1569,12 @@ export class ApartmentPage implements OnInit, OnDestroy {
                 return [house.id, value];
               }),
             );
-          amountsCents = allocateByUsage(totalCents, columnUsage, apartment.houses.map((house) => house.id));
+          amountsCents = allocateByUsage(
+            totalCents,
+            columnUsage,
+            apartment.houses.map((house) => house.id),
+            reverseRemainders,
+          );
           break;
         }
       }
@@ -1539,7 +1598,7 @@ export class ApartmentPage implements OnInit, OnDestroy {
     });
 
     return {
-      month: this.selectedMonth(),
+      month: selectedMonth,
       comment: this.commentDraft.trim(),
       entries,
       totalsCents,

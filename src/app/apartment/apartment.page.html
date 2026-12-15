@@ -3,18 +3,22 @@
     <app-site-header [compact]="true">
       @if (apartment()) {
         <button
-          class="header-action-btn no-print"
+          class="header-icon-btn no-print"
           type="button"
           (click)="copyApartmentLink()"
-          title="Copy link to this apartment"
+          aria-label="Copy apartment link"
+          title="Copy apartment link"
         >
-          <i class="bi bi-link-45deg" aria-hidden="true"></i>
-          <span>Copy link</span>
+          <i class="bi bi-copy" aria-hidden="true"></i>
         </button>
       }
-      <a class="admin-link no-print" routerLink="/admin">
+      <a
+        class="header-icon-btn header-icon-btn-accent no-print"
+        routerLink="/admin"
+        aria-label="Admin"
+        title="Admin"
+      >
         <i class="bi bi-shield-check" aria-hidden="true"></i>
-        Admin
       </a>
     </app-site-header>
 
@@ -81,7 +85,7 @@
               <select
                 id="pinned-flat-select"
                 name="pinnedFlat"
-                class="form-select form-select-sm pinned-flat-select"
+                class="form-control form-control-sm pinned-flat-select"
                 [ngModel]="pinnedFlatId()"
                 (ngModelChange)="setPinnedFlat($event)"
               >
@@ -103,7 +107,7 @@
               aria-label="Pinned flat summary"
             >
               <div class="card-body">
-                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
                   <div>
                     <p class="eyebrow">
                       <i class="bi bi-pin-angle-fill" aria-hidden="true"></i> YOUR FLAT ·
@@ -138,6 +142,20 @@
                           )
                         )
                       }}</strong>
+                    </div>
+                  }
+
+                  @let flatMeters = pinnedFlatMeters(selectedBill, myFlat.id);
+                  @for (meter of flatMeters; track meter.key) {
+                    <div class="my-flat-group-chip my-flat-meter-chip">
+                      <span>
+                        <i class="bi bi-speedometer2" aria-hidden="true"></i>
+                        {{ meter.label }}
+                      </span>
+                      <strong class="num-cell"
+                        >{{ meter.previous }} → {{ meter.current }} ({{ meter.usage }}
+                        {{ meter.unitLabel }})</strong
+                      >
                     </div>
                   }
                 </div>
@@ -175,38 +193,6 @@
                   <i class="bi bi-info-circle" aria-hidden="true"></i>
                 </button>
               </div>
-            </div>
-            <div class="monthly-actions">
-              <button
-                class="btn btn-solid theme-primary"
-                type="button"
-                (click)="showEditor(selectedMonth())"
-                [disabled]="saving() || !canEditSelectedMonth()"
-                [attr.aria-label]="
-                  (isNewBillSelected() ? 'Prepare bill' : 'Edit bill') +
-                  ' for ' +
-                  monthLabel(selectedMonth())
-                "
-              >
-                <i
-                  class="bi"
-                  [class.bi-calendar-plus]="isNewBillSelected()"
-                  [class.bi-pencil-square]="!isNewBillSelected()"
-                  aria-hidden="true"
-                ></i>
-                <span>{{ isNewBillSelected() ? 'Prepare bill' : 'Edit bill' }}</span>
-              </button>
-              @if (billToPrepareMonth() !== selectedMonth() && !billToPrepareHasBill()) {
-                <button
-                  class="btn btn-outline theme-secondary"
-                  type="button"
-                  (click)="prepareNextBill()"
-                  [disabled]="saving()"
-                >
-                  <i class="bi bi-calendar-plus" aria-hidden="true"></i>
-                  <span>Prepare {{ monthLabel(billToPrepareMonth()) }}</span>
-                </button>
-              }
             </div>
           </div>
           <p class="month-note" id="monthly-help" [hidden]="!expandedMonthHelp()">
@@ -302,37 +288,99 @@
               No months are available for this apartment’s start month.
             </p>
           }
+
+          <div class="monthly-actions">
+            <button
+              class="btn btn-solid theme-primary"
+              type="button"
+              (click)="showEditor(selectedMonth())"
+              [disabled]="saving() || !canEditSelectedMonth()"
+              [attr.aria-label]="
+                (isNewBillSelected() ? 'Prepare bill' : 'Edit bill') +
+                ' for ' +
+                monthLabel(selectedMonth())
+              "
+            >
+              <i
+                class="bi"
+                [class.bi-calendar-plus]="isNewBillSelected()"
+                [class.bi-pencil-square]="!isNewBillSelected()"
+                aria-hidden="true"
+              ></i>
+              <span>{{ isNewBillSelected() ? 'Prepare bill' : 'Edit bill' }}</span>
+            </button>
+            @if (billToPrepareMonth() !== selectedMonth() && !billToPrepareHasBill()) {
+              <button
+                class="btn btn-outline theme-secondary"
+                type="button"
+                (click)="prepareNextBill()"
+                [disabled]="saving()"
+              >
+                <i class="bi bi-calendar-plus" aria-hidden="true"></i>
+                <span>Prepare {{ monthLabel(billToPrepareMonth()) }}</span>
+              </button>
+            }
+          </div>
         </div>
       </section>
 
       @if (showingTokenForm()) {
         <section class="card surface-card workspace-card unlock-card no-print">
           <div class="card-body">
-            <h2><i class="bi bi-key" aria-hidden="true"></i> Unlock monthly editing</h2>
+            <h2 id="unlock-heading">
+              <i class="bi bi-key" aria-hidden="true"></i> Unlock monthly editing
+            </h2>
             <p class="fg-secondary mb-2">
               Enter the long editor token shared by the apartment admin. This token is checked by
               Firestore rules when you save.
             </p>
-            <div class="row g-2">
+            <form
+              class="row g-2 align-items-center"
+              (ngSubmit)="unlockEditor()"
+              aria-labelledby="unlock-heading"
+            >
               <div class="col-12 md:col-8">
                 <label class="visually-hidden" for="editor-token">Editor token</label>
-                <input
-                  id="editor-token"
-                  class="form-control font-monospace"
-                  type="password"
-                  autocomplete="off"
-                  [(ngModel)]="editorToken"
-                  [ngModelOptions]="{ standalone: true }"
-                  placeholder="48-character editor token"
-                />
+                <div class="input-group token-input-group">
+                  <input
+                    id="editor-token"
+                    name="editorToken"
+                    class="form-control font-monospace"
+                    [type]="showEditorToken() ? 'text' : 'password'"
+                    autocomplete="off"
+                    autocorrect="off"
+                    autocapitalize="none"
+                    spellcheck="false"
+                    enterkeyhint="go"
+                    aria-describedby="token-visibility-hint"
+                    [(ngModel)]="editorToken"
+                    [ngModelOptions]="{ standalone: true }"
+                    placeholder="48-character editor token"
+                  />
+                  <button
+                    class="btn btn-outline theme-secondary token-visibility-btn"
+                    type="button"
+                    [attr.aria-pressed]="showEditorToken()"
+                    [attr.aria-label]="
+                      showEditorToken() ? 'Hide editor token' : 'Show editor token'
+                    "
+                    [attr.title]="showEditorToken() ? 'Hide editor token' : 'Show editor token'"
+                    (click)="toggleEditorTokenVisibility()"
+                  >
+                    <i
+                      class="bi"
+                      [class.bi-eye]="!showEditorToken()"
+                      [class.bi-eye-slash]="showEditorToken()"
+                      aria-hidden="true"
+                    ></i>
+                  </button>
+                </div>
+                <span id="token-visibility-hint" class="visually-hidden">
+                  Warning: revealing the editor token displays it on screen.
+                </span>
               </div>
               <div class="col-auto">
-                <button
-                  class="btn btn-solid theme-primary"
-                  type="button"
-                  (click)="unlockEditor()"
-                  [disabled]="saving()"
-                >
+                <button class="btn btn-solid theme-primary" type="submit" [disabled]="saving()">
                   <i class="bi bi-unlock" aria-hidden="true"></i>
                   {{ saving() ? 'Checking…' : 'Continue' }}
                 </button>
@@ -346,7 +394,7 @@
                   Cancel
                 </button>
               </div>
-            </div>
+            </form>
           </div>
         </section>
       }

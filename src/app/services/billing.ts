@@ -39,7 +39,23 @@ export function calculateMeterUsage(
   return current - previous;
 }
 
-export function allocateEqually(totalCents: number, houseIds: string[]): Record<string, number> {
+export function shouldReverseRemainders(month?: string | null): boolean {
+  if (!month) {
+    return false;
+  }
+  const match = /^\d{4}-(\d{2})$/.exec(month.trim());
+  if (!match) {
+    return false;
+  }
+  const monthNumber = Number(match[1]);
+  return Number.isInteger(monthNumber) && monthNumber % 2 === 0;
+}
+
+export function allocateEqually(
+  totalCents: number,
+  houseIds: string[],
+  reverseRemainders = false,
+): Record<string, number> {
   if (!Number.isSafeInteger(totalCents)) {
     throw new Error('The bill total must be a valid amount.');
   }
@@ -50,11 +66,11 @@ export function allocateEqually(totalCents: number, houseIds: string[]): Record<
   const sign = Math.sign(totalCents);
   const absoluteTotal = Math.abs(totalCents);
   const base = Math.floor(absoluteTotal / houseIds.length);
-  let remaining = absoluteTotal - base * houseIds.length;
+  const remaining = absoluteTotal - base * houseIds.length;
   return Object.fromEntries(
-    houseIds.map((houseId) => {
-      const amount = (base + (remaining > 0 ? 1 : 0)) * sign;
-      remaining -= remaining > 0 ? 1 : 0;
+    houseIds.map((houseId, index) => {
+      const extra = reverseRemainders ? index >= houseIds.length - remaining : index < remaining;
+      const amount = (base + (extra ? 1 : 0)) * sign;
       return [houseId, amount];
     }),
   );
@@ -64,6 +80,7 @@ export function allocateByUsage(
   totalCents: number,
   usage: Record<string, number>,
   houseIds: string[],
+  reverseRemainders = false,
 ): Record<string, number> {
   if (!Number.isSafeInteger(totalCents)) {
     throw new Error('The bill total must be a valid amount.');
@@ -89,7 +106,11 @@ export function allocateByUsage(
   let remaining = absoluteTotal - allocations.reduce((sum, item) => sum + item.amount, 0);
   allocations
     .slice()
-    .sort((left, right) => right.fraction - left.fraction || left.index - right.index)
+    .sort(
+      (left, right) =>
+        right.fraction - left.fraction
+        || (reverseRemainders ? right.index - left.index : left.index - right.index),
+    )
     .forEach((item) => {
       if (remaining > 0) {
         const allocation = allocations.find((candidate) => candidate.houseId === item.houseId);

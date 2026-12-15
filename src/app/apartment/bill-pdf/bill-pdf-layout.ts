@@ -1,3 +1,5 @@
+import { formatRupeeAmount } from '../bill-calculations';
+
 export const BILL_PDF_LAYOUT = {
   appUrl: 'https://flatfolio2.web.app',
   pageFormat: 'a4' as const,
@@ -20,12 +22,8 @@ export const BILL_PDF_LAYOUT = {
   borderColor: [205, 218, 209] as [number, number, number],
 };
 
-export function formatPdfAmount(cents: number, fractionDigits = 2): string {
-  const rupees = cents / 100;
-  return rupees.toLocaleString('en-IN', {
-    minimumFractionDigits: fractionDigits,
-    maximumFractionDigits: fractionDigits,
-  });
+export function formatPdfAmount(cents: number, fractionDigits?: number): string {
+  return formatRupeeAmount(cents, { fractionDigits });
 }
 
 export function formatPdfReading(value: number): string {

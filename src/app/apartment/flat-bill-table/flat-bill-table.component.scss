@@ -7,7 +7,7 @@
 }
 
 .workspace-card .card-body {
-  padding: clamp(0.9rem, 2.5vw, 1.35rem);
+  padding: clamp(0.75rem, 2.2vw, 1.2rem);
 }
 
 .eyebrow {
@@ -157,13 +157,18 @@
 }
 
 @media (max-width: 640px) {
+  .bill-heading {
+    margin-bottom: 0.65rem;
+  }
+
   .bill-table,
   .meter-summary-table {
     font-size: 0.81rem;
   }
 
   .meter-summary {
-    padding: 0.7rem;
+    margin-top: 0.65rem;
+    padding: 0.65rem;
   }
 
   .meter-summary-heading {

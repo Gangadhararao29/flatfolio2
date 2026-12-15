@@ -44,6 +44,7 @@ export class AdminPage implements OnInit, OnDestroy {
   });
 
   private authSubscription?: () => void;
+  private loadedForUid: string | null = null;
 
   constructor(private readonly data: DataService) {}
 
@@ -51,11 +52,16 @@ export class AdminPage implements OnInit, OnDestroy {
     this.authSubscription = onAuthStateChanged(auth, (user) => {
       if (this.isAuthorizedAdmin(user)) {
         this.user.set(user);
-        void this.loadApartments();
+        if (this.loadedForUid !== user.uid) {
+          this.loadedForUid = user.uid;
+          void this.loadApartments();
+        }
       } else {
+        this.loadedForUid = null;
         this.user.set(null);
         if (user) {
           void signOut(auth);
+          this.notice.set('');
           this.error.set(`Only verified ${ADMIN_EMAIL} can access apartment administration.`);
         }
       }
@@ -95,6 +101,7 @@ export class AdminPage implements OnInit, OnDestroy {
   }
 
   protected copyCode(apartmentId: string): void {
+    this.error.set('');
     const code = this.editorTokens().get(apartmentId);
     if (!code) {
       this.error.set('No active access code is available for this apartment.');
@@ -113,6 +120,7 @@ export class AdminPage implements OnInit, OnDestroy {
 
   protected async signIn(): Promise<void> {
     this.error.set('');
+    this.notice.set('');
     try {
       const credential = await signInWithPopup(auth, new GoogleAuthProvider());
       if (!this.isAuthorizedAdmin(credential.user)) {
@@ -121,7 +129,10 @@ export class AdminPage implements OnInit, OnDestroy {
         return;
       }
       this.user.set(credential.user);
-      await this.loadApartments();
+      if (this.loadedForUid !== credential.user.uid) {
+        this.loadedForUid = credential.user.uid;
+        await this.loadApartments();
+      }
     } catch (error) {
       this.showError('Google sign-in failed.', error);
     }
@@ -130,6 +141,7 @@ export class AdminPage implements OnInit, OnDestroy {
   protected async signOut(): Promise<void> {
     try {
       await signOut(auth);
+      this.loadedForUid = null;
       this.user.set(null);
       this.apartments.set([]);
       this.editorTokens.set(new Map());
@@ -153,6 +165,7 @@ export class AdminPage implements OnInit, OnDestroy {
       this.editorTokens.set(editorTokens);
       this.visibleCodes.set(new Set());
     } catch (error) {
+      this.loadedForUid = null;
       this.showError('Could not load apartments and access codes.', error);
     } finally {
       this.loading.set(false);
@@ -161,6 +174,7 @@ export class AdminPage implements OnInit, OnDestroy {
 
   private showError(message: string, error: unknown): void {
     console.error(message, error);
+    this.notice.set('');
     this.error.set(`${message} ${error instanceof Error ? error.message : 'Please try again.'}`);
   }
 }

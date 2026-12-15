@@ -1,4 +1,10 @@
-import { allocateByUsage, allocateEqually, calculateMeterUsage, parseCentsInput } from './billing';
+import {
+  allocateByUsage,
+  allocateEqually,
+  calculateMeterUsage,
+  parseCentsInput,
+  shouldReverseRemainders,
+} from './billing';
 
 describe('bill allocation', () => {
   it('splits cents evenly without losing any amount', () => {
@@ -63,5 +69,19 @@ describe('bill allocation', () => {
     expect(() => parseCentsInput(Number.MAX_VALUE, 'Charge')).toThrow(
       'Charge must be a valid amount.',
     );
+  });
+
+  it('toggles remainder distribution from first to last on odd vs even months', () => {
+    expect(shouldReverseRemainders('2026-11')).toBe(false);
+    expect(shouldReverseRemainders('2026-12')).toBe(true);
+    expect(shouldReverseRemainders('2027-01')).toBe(false);
+    expect(shouldReverseRemainders('2027-02')).toBe(true);
+    expect(shouldReverseRemainders('')).toBe(false);
+
+    expect(allocateEqually(100, ['a', 'b', 'c'], false)).toEqual({ a: 34, b: 33, c: 33 });
+    expect(allocateEqually(100, ['a', 'b', 'c'], true)).toEqual({ a: 33, b: 33, c: 34 });
+    expect(allocateEqually(-101, ['a', 'b', 'c'], true)).toEqual({ a: -33, b: -34, c: -34 });
+    expect(allocateByUsage(101, { a: 1, b: 1 }, ['a', 'b'], false)).toEqual({ a: 51, b: 50 });
+    expect(allocateByUsage(101, { a: 1, b: 1 }, ['a', 'b'], true)).toEqual({ a: 50, b: 51 });
   });
 });
