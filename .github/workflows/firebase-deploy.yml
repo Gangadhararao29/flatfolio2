@@ -1,7 +1,6 @@
-name: Deploy Firebase Hosting
+name: Deploy Firebase
 
 on:
-  pull_request:
   push:
     branches:
       - master
@@ -9,10 +8,16 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: firebase-production
+  cancel-in-progress: false
+
 jobs:
-  test-build-deploy:
-    environment: prod
+  deploy:
     runs-on: ubuntu-latest
+    environment:
+      name: prod
+      url: https://flatfolio2.web.app
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -20,7 +25,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
 
       - name: Install dependencies
@@ -32,10 +37,10 @@ jobs:
       - name: Build production app
         run: npm run build
 
-      - name: Deploy Hosting to production
-        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-        uses: FirebaseExtended/action-hosting-deploy@v0
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
         with:
-          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          projectId: flatfolio2
-          channelId: live
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+
+      - name: Deploy Hosting and Firestore rules
+        run: npx firebase deploy --only hosting,firestore:rules
