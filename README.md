@@ -4,8 +4,6 @@
 
 Flatfolio helps apartment communities record shared expenses, divide charges across flats, track payments, and keep monthly records in one place. It is a responsive Angular 22 progressive web app backed by Firebase.
 
-**Live app:** [flatfolio2.web.app](https://flatfolio2.web.app)
-
 **Local test apartment:** [Open test apartment](http://localhost:4200/rCb5gkFF5cLcWC6hgWR8)
 
 <div align="center">
@@ -141,7 +139,7 @@ The emulator port configured in `firebase.json` is `9327`.
 
 ## Deploy to Firebase Hosting
 
-Build and deploy the app:
+Build and deploy Firebase resources:
 
 ```bash
 npm run deploy
@@ -151,8 +149,10 @@ Or run the steps separately:
 
 ```bash
 npm run build
-firebase deploy --only hosting
+firebase deploy
 ```
+
+The GitHub Actions workflow runs tests and a production build on pull requests and pushes to `master`. It deploys to the live Firebase Hosting channel only after a successful build on `master`. Add a repository secret named `FIREBASE_SERVICE_ACCOUNT` containing a Firebase service account JSON key with permission to deploy Hosting.
 
 After the first successful deployment, Firebase will provide a Hosting URL such as `https://<project-id>.web.app`.
 
@@ -170,11 +170,13 @@ src/
     models/             Shared application models
     services/           Firebase, billing, and data services
     toast/              Notification component
-  public/
-    icons/              PWA icons
+public/
+  icons/                PWA icons
+  fonts/                App fonts
 firebase.json           Firebase Hosting and emulator configuration
 firestore.rules         Firestore read and write permissions
 ngsw-config.json        Angular service worker configuration
+.github/workflows/      CI and Hosting deployment
 ```
 
 ## Firestore Collections
