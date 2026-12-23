@@ -5,7 +5,7 @@
 .super-admin-page {
   min-height: 100vh;
   min-height: 100dvh;
-  padding: 0.5rem 0 max(3rem, var(--ff-safe-bottom));
+  padding: 0 0 max(2rem, var(--ff-safe-bottom));
   background: var(--ff-bg);
   color: var(--ff-ink);
 }
@@ -56,9 +56,9 @@
 }
 
 .stat-card {
-  padding: 0.9rem 1rem;
+  padding: 0.7rem 0.85rem;
   display: grid;
-  gap: 0.2rem;
+  gap: 0.15rem;
 }
 
 .stat-label {
@@ -212,7 +212,7 @@
 
   th,
   td {
-    padding: 0.85rem 0.95rem;
+    padding: 0.7rem 0.85rem;
     text-align: left;
     border-bottom: 1px solid var(--ff-border-subtle);
     vertical-align: top;

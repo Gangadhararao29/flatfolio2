@@ -5,17 +5,33 @@
         <p class="eyebrow">PAYMENT DETAILS</p>
         <h2 id="flat-bill-heading">Flat-wise bill</h2>
       </div>
-      @if (hasGroupedDetails()) {
-        <button
-          class="icon-button flex-shrink-0 no-print"
-          type="button"
-          [attr.aria-expanded]="showGroupDetails()"
-          [attr.aria-label]="showGroupDetails() ? 'Hide grouped charge details' : 'Show grouped charge details'"
-          [attr.title]="showGroupDetails() ? 'Hide grouped charge details' : 'Show grouped charge details'"
-          (click)="toggleDetailsClicked.emit()"
-        >
-          <i class="bi" [class.bi-info-circle-fill]="showGroupDetails()" [class.bi-info-circle]="!showGroupDetails()" aria-hidden="true"></i>
-        </button>
+      @if (meterReadingSummaries().length > 0 || hasGroupedDetails()) {
+        <div class="bill-heading-actions flex-shrink-0 no-print">
+          @if (hasGroupedDetails()) {
+            <button
+              class="icon-button"
+              type="button"
+              [attr.aria-expanded]="showGroupDetails()"
+              [attr.aria-label]="showGroupDetails() ? 'Hide grouped charge details' : 'Show grouped charge details'"
+              [attr.title]="showGroupDetails() ? 'Hide grouped charge details' : 'Show grouped charge details'"
+              (click)="toggleDetailsClicked.emit()"
+            >
+              <i class="bi bi-card-list" aria-hidden="true"></i>
+            </button>
+          }
+          @if (meterReadingSummaries().length > 0) {
+            <button
+              class="icon-button"
+              type="button"
+              [attr.aria-expanded]="showMeterReadings()"
+              [attr.aria-label]="showMeterReadings() ? 'Hide meter readings' : 'Show meter readings'"
+              [attr.title]="showMeterReadings() ? 'Hide meter readings' : 'Show meter readings'"
+              (click)="toggleMeterReadingsClicked.emit()"
+            >
+              <i class="bi bi-speedometer2" aria-hidden="true"></i>
+            </button>
+          }
+        </div>
       }
     </div>
 
@@ -37,7 +53,7 @@
               <th class="text-nowrap" scope="row">
                 {{ house.number }}
                 @if (pinnedFlatId() === house.id) {
-                  <i class="bi bi-pin-angle-fill text-success ms-1" aria-label="Pinned flat"></i>
+                  <i class="bi bi-pin-angle-fill fg-success ms-1" aria-label="Pinned flat"></i>
                 }
               </th>
               @for (group of summaryGroups(); track group.key) {
@@ -105,7 +121,7 @@
       </table>
     </div>
 
-    @if (showGroupDetails()) {
+    @if (showMeterReadings()) {
       @for (meterGroup of meterReadingSummaries(); track meterGroup.key) {
         <section class="meter-summary">
           <div class="meter-summary-heading">

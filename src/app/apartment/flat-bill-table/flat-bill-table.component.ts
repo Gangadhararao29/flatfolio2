@@ -25,6 +25,7 @@ export class FlatBillTableComponent {
   readonly pinnedFlatId = input('');
   readonly hasGroupedDetails = input(false);
   readonly showGroupDetails = input(false);
+  readonly showMeterReadings = input(false);
   readonly formatMoney = input.required<(cents: number) => string>();
   readonly formatRoundedMoney = input<(cents: number) => string>();
   readonly totalForHouseFn = input.required<(bill: MonthlyBill, houseId: string) => number>();
@@ -41,6 +42,7 @@ export class FlatBillTableComponent {
   >();
 
   readonly toggleDetailsClicked = output<void>();
+  readonly toggleMeterReadingsClicked = output<void>();
 
   protected roundedMoney(cents: number): string {
     return (this.formatRoundedMoney() ?? this.formatMoney())(cents);

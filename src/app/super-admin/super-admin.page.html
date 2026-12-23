@@ -24,7 +24,7 @@
       />
     }
 
-    <section class="page-heading mt-3">
+    <section class="page-heading mt-2">
       <div>
         <p class="ff-eyebrow mb-1">
           <i class="bi bi-shield-fill-check" aria-hidden="true"></i> SUPER ADMIN
@@ -36,7 +36,7 @@
       </div>
     </section>
 
-    <section class="stats-grid mt-3" aria-label="Platform metrics">
+    <section class="stats-grid mt-2" aria-label="Platform metrics">
       <article class="stat-card surface-card">
         <span class="stat-label">Total apartments</span>
         <strong class="stat-value">{{ totalApartments() }}</strong>
@@ -63,7 +63,7 @@
       </article>
     </section>
 
-    <div class="toolbar mt-3">
+    <div class="toolbar mt-2">
       <label class="ff-search-field toolbar-search">
         <i class="bi bi-search" aria-hidden="true"></i>
         <span class="visually-hidden">Search apartments</span>
@@ -86,7 +86,7 @@
       </label>
 
       <select
-        class="form-select status-select"
+        class="form-control form-control-caret status-select"
         [ngModel]="statusFilter()"
         (ngModelChange)="statusFilter.set($event)"
         aria-label="Filter by status"
@@ -204,7 +204,7 @@
                     <details class="sa-action-menu">
                       <summary class="sa-menu-trigger" aria-label="More actions for {{ row.apartment.name }}">
                         <i class="bi bi-three-dots-vertical" aria-hidden="true"></i>
-                        <span class="d-md-none">More</span>
+                        <span class="md:d-none">More</span>
                       </summary>
                       <div class="sa-menu-panel" role="menu">
                         <a class="sa-menu-item" role="menuitem" [routerLink]="['/', row.apartment.id]" (click)="closeActionMenu($event)">
@@ -310,7 +310,7 @@
           </div>
 
           <div class="row g-3 mb-3">
-            <div class="col-12 col-md-6">
+            <div class="col-12 md:col-6">
               <div class="modal-subcard">
                 <h2 class="h6 mb-2">Pending requests ({{ details.pendingRequests.length }})</h2>
                 @if (details.pendingRequests.length === 0) {
@@ -327,7 +327,7 @@
                 }
               </div>
             </div>
-            <div class="col-12 col-md-6">
+            <div class="col-12 md:col-6">
               <div class="modal-subcard">
                 <h2 class="h6 mb-2">Pending invitations ({{ details.pendingInvitations.length }})</h2>
                 @if (details.pendingInvitations.length === 0) {
@@ -457,7 +457,7 @@
               required
             />
             @if (transferEmailError()) {
-              <p class="small text-danger mt-1 mb-0" role="alert">{{ transferEmailError() }}</p>
+              <p class="small fg-danger mt-1 mb-0" role="alert">{{ transferEmailError() }}</p>
             }
           </div>
 

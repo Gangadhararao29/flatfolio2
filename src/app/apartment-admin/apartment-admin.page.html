@@ -321,7 +321,7 @@
                 <div class="billing-group-header-row">
                   <button
                     type="button"
-                    class="billing-group-toggle d-md-none"
+                    class="billing-group-toggle md:d-none"
                     [attr.aria-expanded]="isGroupExpanded(group.id)"
                     [attr.aria-controls]="'group-body-' + group.id"
                     (click)="toggleGroupCollapsed(group.id)"
@@ -352,7 +352,7 @@
                   <div class="billing-group-heading">
                     <div class="billing-group-identity">
                       @if (isDefaultGroup(group.id)) {
-                        <h3 class="d-none d-md-block">{{ group.label }}</h3>
+                        <h3 class="d-none md:d-block">{{ group.label }}</h3>
                       } @else {
                         <label class="form-label small mb-1" [for]="group.id + '-name'"
                           >Group name</label
@@ -436,7 +436,7 @@
                               [attr.aria-label]="'Remove ' + category.label"
                             >
                               <i class="bi bi-trash3" aria-hidden="true"></i>
-                              <span class="d-none d-sm-inline">Remove</span>
+                              <span class="d-none sm:d-inline">Remove</span>
                             </button>
                           </div>
                           <label
@@ -618,7 +618,7 @@
                       required
                     />
                     @if (inviteEmailError()) {
-                      <div class="text-danger small mt-1" role="alert">{{ inviteEmailError() }}</div>
+                      <div class="fg-danger small mt-1" role="alert">{{ inviteEmailError() }}</div>
                     }
                   </div>
                   <label class="invite-confirm-check" for="invite-confirm-checkbox">
@@ -773,7 +773,7 @@
           <section class="card editor-card danger-zone-card">
             <div class="card-body danger-zone-layout">
               <div class="danger-zone-copy">
-                <p class="page-eyebrow text-danger mb-1">SUPER ADMIN · DANGER ZONE</p>
+                <p class="page-eyebrow fg-danger mb-1">SUPER ADMIN · DANGER ZONE</p>
                 <h2 class="h6 mb-1">Permanently delete this apartment</h2>
                 <p class="small fg-secondary mb-0">
                   Deletes {{ currentApartment.name }} and all nested bills, fund records, requests, invitations, and audit logs.

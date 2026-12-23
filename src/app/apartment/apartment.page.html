@@ -143,7 +143,7 @@
       }
       @if (apartment.status !== 'active') {
         <div
-          class="alert alert-warning d-flex align-items-center gap-2 mt-2 mb-0 no-print"
+          class="alert theme-warning d-flex align-items-center gap-2 mt-2 mb-0 no-print"
           role="status"
         >
           <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
@@ -155,7 +155,7 @@
       }
       @if (invitationError() && !isAppAdmin()) {
         <div
-          class="alert alert-danger d-flex align-items-start gap-2 mt-2 mb-0 no-print"
+          class="alert theme-danger d-flex align-items-start gap-2 mt-2 mb-0 no-print"
           role="alert"
         >
           <i class="bi bi-shield-exclamation mt-1" aria-hidden="true"></i>
@@ -302,9 +302,9 @@
                     <div class="d-flex align-items-center gap-2 flex-wrap">
                       <h2 class="h4 mb-0">Flat {{ myFlat.number }}</h2>
                       <span
-                        class="badge rounded-pill"
-                        [class.theme-success]="selectedBill.paid?.[myFlat.id]"
-                        [class.theme-warning]="!selectedBill.paid?.[myFlat.id]"
+                        class="ff-status-pill"
+                        [class.ff-status-pill-active]="selectedBill.paid?.[myFlat.id]"
+                        [class.ff-status-pill-suspended]="!selectedBill.paid?.[myFlat.id]"
                       >
                         {{ selectedBill.paid?.[myFlat.id] ? 'Paid' : 'Unpaid' }}
                       </span>
@@ -578,12 +578,14 @@
             [pinnedFlatId]="pinnedFlatId()"
             [hasGroupedDetails]="hasGroupedDetails(selectedBill)"
             [showGroupDetails]="showGroupDetails()"
+            [showMeterReadings]="showMeterReadings()"
             [formatMoney]="formatMoneyFn"
             [formatRoundedMoney]="formatRoundedMoneyFn"
             [totalForHouseFn]="totalForHouseFn"
             [amountForHouseFn]="amountForHouseFn"
             [groupAmountForHouseFn]="groupAmountForHouseFn"
             (toggleDetailsClicked)="toggleGroupDetails()"
+            (toggleMeterReadingsClicked)="toggleMeterReadings()"
           />
 
           @if (isAppAdmin()) {

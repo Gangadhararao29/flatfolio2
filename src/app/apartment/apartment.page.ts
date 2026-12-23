@@ -172,6 +172,7 @@ export class ApartmentPage implements OnInit, OnDestroy {
   protected readonly error = signal('');
   protected readonly notice = signal('');
   protected readonly showGroupDetails = signal(false);
+  protected readonly showMeterReadings = signal(false);
   protected readonly expandedMeterHelp = signal(new Set<string>());
   protected readonly expandedMonthHelp = signal(false);
   protected readonly pinnedFlatId = signal('');
@@ -1109,12 +1110,15 @@ export class ApartmentPage implements OnInit, OnDestroy {
   }
 
   protected hasGroupedDetails(bill: MonthlyBill): boolean {
-    return this.summaryGroups(bill).some((group) => group.categories.length > 1 || group.customColumns.length > 0)
-      || Object.keys(bill.meterReadings ?? {}).length > 0;
+    return this.summaryGroups(bill).some((group) => group.categories.length > 1 || group.customColumns.length > 0);
   }
 
   protected toggleGroupDetails(): void {
     this.showGroupDetails.update((showing) => !showing);
+  }
+
+  protected toggleMeterReadings(): void {
+    this.showMeterReadings.update((showing) => !showing);
   }
 
   protected toggleMeterHelp(groupKey: string): void {
