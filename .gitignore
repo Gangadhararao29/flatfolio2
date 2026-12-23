@@ -48,3 +48,11 @@ __screenshots__/
 # System files
 .DS_Store
 Thumbs.db
+
+# Firebase emulators and debug logs
+/emulator-data/
+firestore-debug.log*
+firebase-debug.log*
+ui-debug.log*
+*service-account*.json
+

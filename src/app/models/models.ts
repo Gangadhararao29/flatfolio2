@@ -1,4 +1,12 @@
+import type { Timestamp } from 'firebase/firestore';
+
 export type AllocationMethod = 'equal' | 'manual' | 'fixed' | 'usage';
+export type ApartmentStatus = 'active' | 'suspended' | 'archived';
+export type OwnershipRequestStatus = 'pending' | 'approved' | 'rejected' | 'cancelled';
+export type OwnershipInvitationStatus = 'pending' | 'accepted' | 'cancelled' | 'expired';
+export type OwnershipTransferType = 'request' | 'invitation' | 'super-admin-recovery';
+export type AuditActorRole = 'apartment-admin' | 'super-admin' | 'user';
+
 export interface ExpenseGroup {
   id: string;
   label: string;
@@ -13,6 +21,10 @@ export const DEFAULT_EXPENSE_GROUPS: ExpenseGroup[] = [
 
 export function isAllocationMethod(value: unknown): value is AllocationMethod {
   return value === 'equal' || value === 'manual' || value === 'fixed' || value === 'usage';
+}
+
+export function isApartmentStatus(value: unknown): value is ApartmentStatus {
+  return value === 'active' || value === 'suspended' || value === 'archived';
 }
 
 export function isExpenseGroup(value: unknown): value is ExpenseGroup {
@@ -58,7 +70,15 @@ export interface Apartment {
   houses: House[];
   groups: ExpenseGroup[];
   categories: ChargeCategory[];
-  editorTokenVersion: number;
+  adminUid: string;
+  adminEmail: string;
+  adminName: string;
+  status: ApartmentStatus;
+  createdAt?: Timestamp | Date | null;
+  updatedAt?: Timestamp | Date | null;
+  lastOwnershipTransfer?: { type: OwnershipTransferType; id: string } | null;
+  /** @deprecated Kept optional for backward compatibility with legacy documents during migration. */
+  editorTokenVersion?: number;
 }
 
 export interface MonthlyBill {
@@ -79,8 +99,71 @@ export interface MonthlyBill {
     usage?: Record<string, number>;
     amountsCents: Record<string, number>;
   }>;
+  /** @deprecated Legacy token write proof fields kept optional for historical bills. */
   proofId?: string;
+  /** @deprecated Legacy token write proof fields kept optional for historical bills. */
   proofNonce?: string;
+}
+
+export interface OwnershipRequest {
+  id: string;
+  requesterUid: string;
+  requesterEmail: string;
+  requesterName: string;
+  status: OwnershipRequestStatus;
+  createdAt: Timestamp | Date | null;
+  reviewedAt?: Timestamp | Date | null;
+  reviewedByUid?: string;
+  reviewedByEmail?: string;
+}
+
+export interface OwnershipInvitation {
+  id: string;
+  apartmentId: string;
+  invitedEmail: string;
+  expectedAdminUid?: string;
+  createdByUid: string;
+  createdByEmail: string;
+  createdByRole: 'apartment-admin' | 'super-admin';
+  status: OwnershipInvitationStatus;
+  createdAt: Timestamp | Date | null;
+  expiresAt: Timestamp | Date | null;
+  acceptedAt?: Timestamp | Date | null;
+  acceptedByUid?: string;
+  acceptedByEmail?: string;
+  acceptedByName?: string;
+  cancelledAt?: Timestamp | Date | null;
+  cancelledByUid?: string;
+}
+
+export interface ApartmentFundYear {
+  id: string;
+  year: number;
+  totalAmountPaise: number;
+  createdAt?: Timestamp | Date | null;
+  updatedAt?: Timestamp | Date | null;
+}
+
+export interface ApartmentFundCharge {
+  id: string;
+  date: Timestamp | Date;
+  summary: string;
+  amountPaise: number;
+  createdAt?: Timestamp | Date | null;
+  updatedAt?: Timestamp | Date | null;
+}
+
+export interface AuditLog {
+  id?: string;
+  actorUid: string;
+  actorEmail: string;
+  actorRole: AuditActorRole;
+  action: string;
+  entityType: string;
+  entityId: string;
+  timestamp: Timestamp | Date | null;
+  description?: string;
+  changes?: Record<string, unknown>;
 }
 
 export const DEFAULT_CATEGORIES: ChargeCategory[] = [

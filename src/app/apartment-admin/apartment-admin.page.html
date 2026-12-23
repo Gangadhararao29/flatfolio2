@@ -36,42 +36,16 @@
             <p class="page-eyebrow">APARTMENT SETUP</p>
             <h1>Add an apartment</h1>
             <p class="page-description">
-              Add building details and flats; billing setup opens next.
+              Add building details and flats; you will be assigned as the apartment administrator.
             </p>
           </div>
         </section>
       } @else if (apartment(); as currentApartment) {
-        @if (createdToken(); as freshToken) {
-          <section class="onboarding-banner mb-3" aria-label="New access code ready">
-            <div class="onboarding-copy">
-              <p class="page-eyebrow mb-1">
-                <i class="bi bi-check-circle-fill" aria-hidden="true"></i> READY TO SHARE
-              </p>
-              <h2 class="h5 mb-1">{{ currentApartment.name }} access credentials</h2>
-              <p class="small fg-secondary mb-2">
-                Share the resident link with owners; keep the editor code private.
-              </p>
-              <code class="onboarding-token">{{ freshToken }}</code>
-            </div>
-            <div class="d-flex flex-wrap gap-2">
-              <button
-                class="btn btn-solid theme-primary btn-sm"
-                type="button"
-                (click)="copyCreatedToken()"
-              >
-                <i class="bi bi-copy" aria-hidden="true"></i>
-                Copy editor code
-              </button>
-
-              <button
-                class="btn btn-outline theme-secondary btn-sm"
-                type="button"
-                (click)="createdToken.set('')"
-              >
-                Dismiss
-              </button>
-            </div>
-          </section>
+        @if (isSuperAdminMode()) {
+          <div class="alert alert-info d-flex align-items-center gap-2 mb-3" role="status">
+            <i class="bi bi-shield-fill-check" aria-hidden="true"></i>
+            <span>Super Admin editing mode — managing <strong>{{ currentApartment.name }}</strong></span>
+          </div>
         }
       }
 
@@ -106,15 +80,13 @@
                 </p>
               </div>
               <div class="d-flex flex-wrap gap-2">
-                <button
-                  class="btn btn-outline theme-danger btn-sm"
-                  type="button"
-                  (click)="requestRotateToken()"
-                  [disabled]="saving()"
+                <a
+                  class="btn btn-outline theme-secondary btn-sm"
+                  [routerLink]="['/apartment', currentApartment.id, 'fund']"
                 >
-                  <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
-                  Rotate access code
-                </button>
+                  <i class="bi bi-piggy-bank" aria-hidden="true"></i>
+                  Apartment Fund
+                </a>
                 <a
                   class="btn btn-outline theme-secondary btn-sm"
                   [routerLink]="['/', currentApartment.id]"
@@ -523,26 +495,277 @@
           </div>
         </section>
 
-        <section class="card editor-card danger-zone-card">
-          <div class="card-body danger-zone-layout">
-            <div class="danger-zone-copy">
-              <p class="page-eyebrow text-danger mb-1">DANGER ZONE</p>
-              <h2 class="h6 mb-1">Delete this apartment</h2>
-              <p class="small fg-secondary mb-0">
-                Deletes {{ currentApartment.name }}, all saved bills, and editor codes.
-              </p>
+        <section class="card editor-card mb-3" aria-labelledby="ownership-heading">
+          <div class="card-body">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+              <h2 id="ownership-heading" class="section-heading-row mb-0">
+                <span class="section-icon"><i class="bi bi-person-check" aria-hidden="true"></i></span>
+                <span>Ownership Management</span>
+              </h2>
+              @if (!showDirectInviteForm() && currentApartment.status === 'active') {
+                <button
+                  type="button"
+                  class="btn btn-outline theme-secondary btn-sm"
+                  (click)="openDirectInviteForm()"
+                >
+                  <i class="bi bi-envelope-plus" aria-hidden="true"></i>
+                  Transfer directly by email
+                </button>
+              }
             </div>
-            <button
-              class="btn btn-outline theme-danger"
-              type="button"
-              (click)="requestDeleteApartment()"
-              [disabled]="saving()"
-            >
-              <i class="bi bi-trash3" aria-hidden="true"></i>
-              Delete apartment
-            </button>
+            <p class="small fg-secondary mb-3 owner-summary">
+              Current admin:
+              <strong>{{ currentApartment.adminName || currentApartment.adminEmail || currentApartment.adminUid || 'Unassigned' }}</strong>
+              @if (currentApartment.adminEmail) {
+                <span class="owner-email">({{ currentApartment.adminEmail }})</span>
+              }
+            </p>
+
+            <h3 class="h6 mb-2">Pending access requests (Recommended workflow)</h3>
+            <p class="small fg-secondary mb-2">
+              The new administrator signs in with Google on the apartment page and clicks <strong>Request Admin Access</strong>.
+            </p>
+            @if (pendingOwnershipRequests().length === 0) {
+              <p class="small fg-secondary mb-3">No pending ownership transfer requests.</p>
+            } @else {
+              <div class="request-list mb-3">
+                @for (req of pendingOwnershipRequests(); track req.id) {
+                  <article class="request-card">
+                    <div class="request-info">
+                      <strong class="request-name">{{ req.requesterName }}</strong>
+                      <span class="request-email">{{ req.requesterEmail }}</span>
+                      <span class="request-time">
+                        <i class="bi bi-clock" aria-hidden="true"></i>
+                        Requested {{ formatTimestamp(req.createdAt) }}
+                        · Status: {{ req.status }}
+                      </span>
+                    </div>
+                    <div class="request-actions">
+                      <button
+                        class="btn btn-solid theme-primary btn-sm"
+                        type="button"
+                        (click)="requestApproveOwnership(req)"
+                        [disabled]="saving()"
+                      >
+                        Accept
+                      </button>
+                      <button
+                        class="btn btn-outline theme-danger btn-sm"
+                        type="button"
+                        (click)="requestRejectOwnership(req)"
+                        [disabled]="saving()"
+                      >
+                        Reject
+                      </button>
+                    </div>
+                  </article>
+                }
+              </div>
+            }
+
+            @if (showDirectInviteForm()) {
+              <div class="border rounded p-3 mb-3 bg-body-tertiary">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <h3 class="h6 mb-0">Transfer directly by email</h3>
+                  <button
+                    type="button"
+                    class="btn btn-outline theme-secondary btn-sm"
+                    (click)="closeDirectInviteForm()"
+                  >
+                    Close
+                  </button>
+                </div>
+                <div class="alert alert-warning small mb-3" role="alert">
+                  <strong>Ownership transfer warning</strong>
+                  <p class="mb-2 mt-1">
+                    You are inviting another person to become the administrator of this apartment.
+                  </p>
+                  <ul class="mb-0 ps-3">
+                    <li>Verify the Gmail address carefully.</li>
+                    <li>The recipient must sign in using the exact same Google account.</li>
+                    <li>If the email address is incorrect, the intended person will not receive access.</li>
+                    <li>Recovering access may require contacting support.</li>
+                    <li>Your administrator access will be removed only after the recipient successfully accepts the invitation.</li>
+                  </ul>
+                </div>
+                <form (ngSubmit)="submitDirectEmailInvite()" class="d-grid gap-2">
+                  <div>
+                    <label class="form-label small mb-1" for="invite-email-input">Recipient Gmail / email address</label>
+                    <input
+                      id="invite-email-input"
+                      name="inviteEmail"
+                      type="email"
+                      class="form-control"
+                      [(ngModel)]="inviteEmail"
+                      placeholder="name@gmail.com"
+                      required
+                    />
+                    <div class="form-text">
+                      The recipient must sign in with this exact Google account. Ownership will not transfer until they accept the invitation.
+                    </div>
+                    @if (inviteEmailError()) {
+                      <div class="text-danger small mt-1">{{ inviteEmailError() }}</div>
+                    }
+                  </div>
+                  <div class="form-field mt-1">
+                    <input
+                      id="invite-confirm-checkbox"
+                      name="inviteConfirmed"
+                      type="checkbox"
+                      class="check"
+                      [(ngModel)]="inviteConfirmed"
+                    />
+                    <label class="small ms-1" for="invite-confirm-checkbox">
+                      I have verified this email address and understand my access will be removed after the recipient accepts.
+                    </label>
+                  </div>
+                  <div class="d-flex justify-content-end gap-2 mt-1">
+                    <button
+                      type="button"
+                      class="btn btn-outline theme-secondary btn-sm"
+                      (click)="closeDirectInviteForm()"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      class="btn btn-solid theme-primary btn-sm"
+                      [disabled]="saving() || !inviteConfirmed"
+                    >
+                      {{ saving() ? 'Sending…' : 'Create invitation' }}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            }
+
+            @if (pendingOwnershipInvitations().length > 0) {
+              <h3 class="h6 mb-2 mt-3">Pending direct invitations</h3>
+              <div class="request-list">
+                @for (inv of pendingOwnershipInvitations(); track inv.id) {
+                  <article class="request-card">
+                    <div class="request-info">
+                      <strong class="request-name">{{ inv.invitedEmail }}</strong>
+                      <span class="request-time">
+                        <i class="bi bi-clock" aria-hidden="true"></i>
+                        Created {{ formatTimestamp(inv.createdAt) }}
+                        · Expires {{ formatTimestamp(inv.expiresAt) }}
+                        @if (isInvitationExpired(inv)) {
+                          <span class="badge rounded-pill theme-warning ms-1">Expired</span>
+                        } @else {
+                          <span class="badge rounded-pill theme-info ms-1">Pending acceptance</span>
+                        }
+                      </span>
+                    </div>
+                    <div class="request-actions">
+                      @if (!isInvitationExpired(inv)) {
+                        <button
+                          class="btn btn-outline theme-secondary btn-sm"
+                          type="button"
+                          (click)="copyInvitationLink(inv)"
+                        >
+                          Copy link
+                        </button>
+                      } @else {
+                        <button
+                          class="btn btn-outline theme-secondary btn-sm"
+                          type="button"
+                          (click)="markInvitationExpired(inv)"
+                          [disabled]="saving()"
+                        >
+                          Mark expired
+                        </button>
+                      }
+                      <button
+                        class="btn btn-outline theme-danger btn-sm"
+                        type="button"
+                        (click)="requestCancelInvitation(inv)"
+                        [disabled]="saving()"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </article>
+                }
+              </div>
+            }
           </div>
         </section>
+
+        <section class="card editor-card mb-3" aria-labelledby="audit-heading">
+          <div class="card-body">
+            <h2 id="audit-heading" class="section-heading-row">
+              <span class="section-icon"><i class="bi bi-clock-history" aria-hidden="true"></i></span>
+              <span>Audit history</span>
+            </h2>
+            <p class="small fg-secondary mb-3">
+              Administrative and financial changes recorded for this apartment.
+              Note: without a backend server, client-generated audit records are not fully tamper-proof.
+            </p>
+            @if (auditLogs().length === 0) {
+              <p class="small fg-secondary mb-0">No audit entries yet.</p>
+            } @else {
+              <ul class="audit-list list-unstyled mb-0">
+                @for (log of auditLogs(); track log.id) {
+                  <li class="audit-item">
+                    <div class="audit-main">
+                      <span class="audit-action">{{ log.description || log.action }}</span>
+                      <span
+                        class="audit-role-badge"
+                        [class.super]="log.actorRole === 'super-admin'"
+                      >
+                        {{ log.actorRole }}
+                      </span>
+                    </div>
+                    <div class="audit-meta">
+                      <span class="audit-actor">
+                        <i class="bi bi-person" aria-hidden="true"></i>
+                        {{ log.actorEmail || log.actorUid }}
+                      </span>
+                      <span class="audit-time">
+                        <i class="bi bi-clock" aria-hidden="true"></i>
+                        {{ formatTimestamp(log.timestamp) }}
+                      </span>
+                    </div>
+                  </li>
+                }
+              </ul>
+            }
+          </div>
+        </section>
+
+        @if (permissions.isSuperAdmin()) {
+          <section class="card editor-card danger-zone-card">
+            <div class="card-body danger-zone-layout">
+              <div class="danger-zone-copy">
+                <p class="page-eyebrow text-danger mb-1">SUPER ADMIN · DANGER ZONE</p>
+                <h2 class="h6 mb-1">Permanently delete this apartment</h2>
+                <p class="small fg-secondary mb-0">
+                  Deletes {{ currentApartment.name }} and all nested bills, fund records, requests, invitations, and audit logs.
+                </p>
+              </div>
+              <button
+                class="btn btn-outline theme-danger"
+                type="button"
+                (click)="requestDeleteApartment()"
+                [disabled]="saving()"
+              >
+                <i class="bi bi-trash3" aria-hidden="true"></i>
+                Delete apartment
+              </button>
+            </div>
+          </section>
+        } @else {
+          <section class="card editor-card">
+            <div class="card-body">
+              <h2 class="h6 mb-1">Need to archive or remove this apartment?</h2>
+              <p class="small fg-secondary mb-0">
+                Permanent deletion is restricted to Super Admin to prevent accidental data loss.
+                Please contact support to suspend or archive {{ currentApartment.name }}.
+              </p>
+            </div>
+          </section>
+        }
       }
     }
   </div>

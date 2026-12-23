@@ -25,7 +25,10 @@ describe('BillPdfService', () => {
       },
       { id: 'repairs', label: 'Repairs', group: 'others', fixedAmountCents: 0, usageUnit: '' },
     ],
-    editorTokenVersion: 1,
+    adminUid: 'admin-1',
+    adminEmail: 'admin@example.com',
+    adminName: 'Test Admin',
+    status: 'active',
   };
 
   const bill: MonthlyBill = {

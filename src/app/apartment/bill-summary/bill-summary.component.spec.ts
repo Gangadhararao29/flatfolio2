@@ -22,7 +22,10 @@ describe('BillSummaryComponent', () => {
       { id: 'manjeera-water', label: 'Manjeera water', group: 'water', fixedAmountCents: 0, usageUnit: 'kL' },
       { id: 'tankers', label: 'Tankers', group: 'water', fixedAmountCents: 0, usageUnit: 'kL', useQuantityRate: true },
     ],
-    editorTokenVersion: 1,
+    adminUid: 'admin-1',
+    adminEmail: 'admin@example.com',
+    adminName: 'Test Admin',
+    status: 'active',
   };
 
   const bill: MonthlyBill = {

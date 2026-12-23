@@ -1,0 +1,376 @@
+:host {
+  display: block;
+}
+
+.fund-page {
+  min-height: 100vh;
+  min-height: 100dvh;
+  color: #1d2925;
+  background: #f6f7f3;
+}
+
+.fund-container {
+  --pad-x: 0.75rem;
+  --pad-b: 2rem;
+  max-width: 1160px;
+  padding: 0.5rem max(var(--pad-x), env(safe-area-inset-right, 0px))
+    calc(var(--pad-b) + env(safe-area-inset-bottom, 0px)) max(var(--pad-x), env(safe-area-inset-left, 0px));
+}
+
+.header-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.35rem;
+  min-height: 2.35rem;
+  padding: 0.4rem;
+  border: 1px solid #dce5dc;
+  border-radius: 0.7rem;
+  color: #365747;
+  background: #fff;
+  font-size: 1rem;
+  line-height: 1;
+  text-decoration: none;
+  cursor: pointer;
+
+  &:hover {
+    border-color: #b7d0bc;
+    color: #1f6f5c;
+    background: #f2f7f2;
+  }
+}
+
+.header-icon-btn-accent {
+  border-color: transparent;
+  color: #1f6f5c;
+  background: #e8f1eb;
+
+  &:hover {
+    border-color: transparent;
+    color: #165646;
+    background: #dcebe1;
+  }
+}
+
+.super-admin-banner,
+.status-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  margin-top: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.7rem;
+  font-size: 0.82rem;
+}
+
+.super-admin-banner {
+  background: #eff6ff;
+  color: #1e40af;
+  border: 1px solid #bfdbfe;
+}
+
+.status-banner {
+  background: #fffbeb;
+  color: #92400e;
+  border: 1px solid #fde68a;
+}
+
+.fund-card {
+  margin-top: 0.65rem;
+  border: 1px solid #e4eae3;
+  border-radius: 0.9rem;
+  background: #fff;
+  box-shadow: 0 6px 20px rgba(38, 67, 52, 0.045);
+
+  > .card-body {
+    padding: 0.65rem 0.75rem;
+  }
+}
+
+.fund-hero {
+  background: linear-gradient(115deg, #fff 58%, #edf5ef);
+}
+
+.fund-hero-row {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.fund-hero-icon {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 2.6rem;
+  aspect-ratio: 1;
+  border-radius: 0.75rem;
+  color: #1f6f5c;
+  background: #e8f1eb;
+  font-size: 1.15rem;
+}
+
+.eyebrow {
+  margin: 0 0 0.1rem;
+  color: #1f6f5c;
+  font-size: 0.65rem;
+  font-weight: 750;
+  letter-spacing: 0.1em;
+}
+
+.fund-hero h1 {
+  margin: 0;
+  font-size: clamp(1.2rem, 3.8vw, 1.55rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.fund-subtitle {
+  margin: 0.15rem 0 0;
+  color: #718078;
+  font-size: 0.78rem;
+}
+
+.year-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+}
+
+.year-badges {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  gap: 0.35rem;
+  min-width: 0;
+  overflow-x: auto;
+  padding-bottom: 0.05rem;
+  -webkit-overflow-scrolling: touch;
+}
+
+.year-badge {
+  flex: 0 0 auto;
+  min-height: 1.95rem;
+  padding: 0.2rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid #dce5dc;
+  background: #fff;
+  color: #365747;
+  font-size: 0.82rem;
+  font-weight: 650;
+  line-height: 1.2;
+  cursor: pointer;
+
+  &.active {
+    background: #1f6f5c;
+    border-color: #1f6f5c;
+    color: #fff;
+  }
+}
+
+.compact-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  min-height: 1.95rem;
+  padding: 0.22rem 0.6rem;
+  border-radius: 0.55rem;
+  font-size: 0.78rem;
+  font-weight: 650;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.ledger-summary-row,
+.ledger-remaining-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.ledger-summary-row {
+  padding-bottom: 0.45rem;
+  border-bottom: 1px solid #e6ebe4;
+}
+
+.ledger-remaining-row {
+  margin-top: 0.25rem;
+  padding-top: 0.5rem;
+  border-top: 2px solid #dce5dc;
+}
+
+.ledger-label {
+  font-size: 0.88rem;
+  font-weight: 650;
+  color: #365747;
+}
+
+.ledger-total,
+.ledger-remaining {
+  font-size: 1.1rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ledger-remaining {
+  color: #1f6f5c;
+
+  &.negative {
+    color: #b91c1c;
+  }
+}
+
+.edit-total-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.85rem;
+  height: 1.85rem;
+  border: none;
+  border-radius: 0.45rem;
+  background: transparent;
+  color: #4f635a;
+  margin-left: 0.2rem;
+  cursor: pointer;
+
+  &:hover {
+    background: #e8f1eb;
+    color: #1f6f5c;
+  }
+}
+
+.add-charge-row {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0.35rem 0 0.2rem;
+}
+
+.charge-form {
+  padding: 0.65rem;
+  margin-left: 0;
+  margin-right: 0;
+  border-radius: 0.7rem;
+  background: #fafbf8;
+  border: 1px solid #e6ebe4;
+}
+
+.charge-list {
+  display: grid;
+  gap: 0;
+}
+
+.charge-row {
+  display: grid;
+  grid-template-columns: 4.2rem 1fr auto auto;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid #edf1ec;
+
+  &:last-child {
+    border-bottom: none;
+  }
+}
+
+.charge-date {
+  font-size: 0.78rem;
+  color: #718078;
+  white-space: nowrap;
+}
+
+.charge-summary {
+  font-size: 0.9rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.charge-amount {
+  font-size: 0.9rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.charge-actions {
+  display: inline-flex;
+  gap: 0.25rem;
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid #e6ebe4;
+  background: #fff;
+  color: #4f635a;
+  border-radius: 0.45rem;
+  cursor: pointer;
+
+  &:hover {
+    background: #e8f1eb;
+    color: #1f6f5c;
+  }
+
+  &.danger:hover {
+    color: #b91c1c;
+    border-color: #fecaca;
+    background: #fef2f2;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .charge-row {
+    grid-template-columns: 1fr auto;
+    row-gap: 0.15rem;
+    padding: 0.45rem 0;
+  }
+
+  .charge-summary {
+    grid-column: 1 / 2;
+    grid-row: 1;
+    font-weight: 600;
+  }
+
+  .charge-amount {
+    grid-column: 2 / 3;
+    grid-row: 1;
+    text-align: right;
+  }
+
+  .charge-date {
+    grid-column: 1 / 2;
+    grid-row: 2;
+  }
+
+  .charge-actions {
+    grid-column: 2 / 3;
+    grid-row: 2;
+    justify-content: flex-end;
+  }
+
+  .charge-form .d-flex.justify-content-end {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .charge-form .btn {
+    min-height: 2.4rem;
+    width: 100%;
+  }
+}
+
+@media (min-width: 768px) {
+  .fund-container {
+    --pad-x: 1rem;
+  }
+
+  .fund-card > .card-body {
+    padding: 1rem 1.15rem;
+  }
+}

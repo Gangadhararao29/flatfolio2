@@ -10,9 +10,9 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { getAuth, onAuthStateChanged } from 'firebase/auth';
+import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, User } from 'firebase/auth';
 import { Subscription } from 'rxjs';
-import { ADMIN_EMAIL } from '../app.config.constants';
+import { SUPPORT_EMAIL } from '../app.config.constants';
 import {
   allocateByUsage,
   allocateEqually,
@@ -21,7 +21,8 @@ import {
   shouldReverseRemainders,
 } from '../services/billing';
 import { DataService } from '../services/data.service';
-import { firebaseApp } from '../services/firebase';
+import { firebaseAuth } from '../services/firebase';
+import { PermissionService } from '../services/permission.service';
 import { RecentApartmentsService } from '../services/recent-apartments.service';
 import {
   AllocationMethod,
@@ -31,7 +32,10 @@ import {
   House,
   isQuantityRateCategory,
   MonthlyBill,
+  OwnershipInvitation,
+  OwnershipRequest,
 } from '../models/models';
+import { Timestamp } from 'firebase/firestore';
 import {
   currentMonthId,
   isEditableMonthId,
@@ -79,10 +83,8 @@ interface PendingConfirm {
   title: string;
   message: string;
   confirmLabel: string;
-  action: () => void;
+  action: () => void | Promise<void>;
 }
-
-const auth = getAuth(firebaseApp);
 
 @Component({
   selector: 'app-apartment-page',
@@ -100,9 +102,40 @@ const auth = getAuth(firebaseApp);
   styleUrl: './apartment.page.scss',
 })
 export class ApartmentPage implements OnInit, OnDestroy {
+  protected readonly supportEmail = SUPPORT_EMAIL;
   protected readonly apartment = signal<Apartment | null>(null);
   protected readonly months = signal<MonthlyBill[]>([]);
-  protected readonly isAppAdmin = signal(false);
+  protected readonly currentUser = signal<User | null>(firebaseAuth.currentUser);
+  protected readonly isAppAdmin = computed(() =>
+    this.permissions.canManageApartment(this.apartment(), this.currentUser()?.uid ?? null),
+  );
+  protected readonly isSuperAdminMode = computed(() => {
+    const apt = this.apartment();
+    const uid = this.currentUser()?.uid ?? null;
+    return Boolean(apt && uid && this.permissions.isSuperAdmin(uid) && !this.permissions.isApartmentAdmin(apt, uid));
+  });
+  protected readonly showNonAdminModal = signal(false);
+  protected readonly myPendingRequest = signal<OwnershipRequest | null>(null);
+  protected readonly requestingOwnership = signal(false);
+  protected readonly inviteIdParam = signal<string | null>(null);
+  protected readonly activeInvitation = signal<OwnershipInvitation | null>(null);
+  protected readonly invitationError = signal('');
+  protected readonly acceptingInvitation = signal(false);
+  protected readonly isInvitationExpired = computed(() => {
+    const inv = this.activeInvitation();
+    if (!inv || !inv.expiresAt) return false;
+    const expMs = inv.expiresAt instanceof Timestamp ? inv.expiresAt.toMillis() : inv.expiresAt.getTime();
+    return expMs <= Date.now();
+  });
+  protected readonly canAcceptActiveInvitation = computed(() => {
+    const inv = this.activeInvitation();
+    const user = this.currentUser();
+    const apt = this.apartment();
+    if (!inv || !user || !apt || apt.status !== 'active') return false;
+    if (inv.status !== 'pending' || this.isInvitationExpired()) return false;
+    if (!user.email || !user.emailVerified) return false;
+    return user.email.trim().toLowerCase() === inv.invitedEmail.trim().toLowerCase();
+  });
   protected readonly monthOptions = computed(() => {
     const apartment = this.apartment();
     if (!apartment) {
@@ -126,7 +159,7 @@ export class ApartmentPage implements OnInit, OnDestroy {
         showYear: index === 0 || month.slice(0, 4) !== monthIds[index - 1].slice(0, 4),
         hasBill: Boolean(bill),
         totalCents: bill ? this.maintenanceTotal(bill) : null,
-        canAdd: (month === preparationMonth && isEditableMonthId(month)) || this.isAppAdmin(),
+        canAdd: this.isAppAdmin() && ((month === preparationMonth && isEditableMonthId(month)) || this.permissions.isSuperAdmin(this.currentUser()?.uid ?? null)),
       };
     });
   });
@@ -134,19 +167,16 @@ export class ApartmentPage implements OnInit, OnDestroy {
   protected readonly loading = signal(true);
   protected readonly saving = signal(false);
   protected readonly pdfLoading = signal(false);
-  protected readonly showingTokenForm = signal(false);
   protected readonly editing = signal(false);
   protected readonly editorDirty = signal(false);
   protected readonly error = signal('');
   protected readonly notice = signal('');
   protected readonly showGroupDetails = signal(false);
-  protected readonly showEditorToken = signal(false);
   protected readonly expandedMeterHelp = signal(new Set<string>());
   protected readonly expandedMonthHelp = signal(false);
   protected readonly pinnedFlatId = signal('');
   protected readonly pendingConfirm = signal<PendingConfirm | null>(null);
 
-  protected editorToken = '';
   protected categoryDrafts: Record<string, CategoryDraft> = {};
   protected meterReadingDrafts: Record<string, Record<string, MeterReadingDraft>> = {};
   protected customColumns: CustomColumnDraft[] = [];
@@ -211,6 +241,7 @@ export class ApartmentPage implements OnInit, OnDestroy {
     private readonly data: DataService,
     private readonly recentApartments: RecentApartmentsService,
     private readonly billPdf: BillPdfService,
+    protected readonly permissions: PermissionService,
   ) {
     effect(() => {
       const month = this.selectedMonth();
@@ -230,12 +261,20 @@ export class ApartmentPage implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    this.authSubscription = onAuthStateChanged(auth, (user) => {
-      this.isAppAdmin.set(
-        Boolean(user && user.email?.toLowerCase() === ADMIN_EMAIL && user.emailVerified),
-      );
+    this.authSubscription = onAuthStateChanged(firebaseAuth, (user) => {
+      this.currentUser.set(user);
+      const apt = this.apartment();
+      if (user && apt && !this.permissions.isApartmentAdmin(apt, user.uid) && !this.permissions.isSuperAdmin(user.uid)) {
+        void this.refreshMyPendingRequest(apt.id, user.uid);
+        void this.refreshInvitationState(apt.id, user);
+      } else {
+        this.myPendingRequest.set(null);
+        this.activeInvitation.set(null);
+        this.invitationError.set('');
+      }
     });
 
+    this.inviteIdParam.set(this.route.snapshot.queryParamMap.get('invite'));
     this.routeSubscription = this.route.paramMap.subscribe((params) => {
       const apartmentId = params.get('apartmentId');
       if (apartmentId) {
@@ -388,8 +427,128 @@ export class ApartmentPage implements OnInit, OnDestroy {
     return houses.filter((house) => Boolean(this.paidDraft[house.id])).length;
   }
 
-  protected toggleEditorTokenVisibility(): void {
-    this.showEditorToken.update((show) => !show);
+  protected supportMailto(): string {
+    const apt = this.apartment();
+    const email = this.currentUser()?.email ?? '';
+    const subject = encodeURIComponent(`Flatfolio Access Help — ${apt?.name ?? 'Apartment'}`);
+    const body = encodeURIComponent(
+      `Hello Flatfolio Support,\n\n`
+      + `Apartment name: ${apt?.name ?? ''}\n`
+      + `Apartment ID: ${apt?.id ?? ''}\n`
+      + `Signed-in email: ${email}\n\n`
+      + `Please help with administrator access.\n`,
+    );
+    return `mailto:${this.supportEmail}?subject=${subject}&body=${body}`;
+  }
+
+  protected async signInFromApartment(): Promise<void> {
+    this.error.set('');
+    this.notice.set('');
+    try {
+      const credential = await signInWithPopup(firebaseAuth, new GoogleAuthProvider());
+      this.currentUser.set(credential.user);
+      const apt = this.apartment();
+      if (!apt) {
+        return;
+      }
+      if (this.permissions.canManageApartment(apt, credential.user.uid)) {
+        this.showNonAdminModal.set(false);
+        this.notice.set('Signed in with administrator access.');
+      } else {
+        await Promise.all([
+          this.refreshMyPendingRequest(apt.id, credential.user.uid),
+          this.refreshInvitationState(apt.id, credential.user),
+        ]);
+        if (!this.activeInvitation()) {
+          this.showNonAdminModal.set(true);
+        }
+      }
+    } catch (error) {
+      this.error.set(
+        error instanceof Error ? `Google sign-in failed. ${error.message}` : 'Google sign-in failed.',
+      );
+    }
+  }
+
+  protected async startRequestAdminAccess(): Promise<void> {
+    const apt = this.apartment();
+    if (!apt) {
+      return;
+    }
+    if (!this.currentUser()) {
+      await this.signInFromApartment();
+      return;
+    }
+    await this.refreshMyPendingRequest(apt.id, this.currentUser()!.uid);
+    this.showNonAdminModal.set(true);
+  }
+
+  protected async submitOwnershipRequest(): Promise<void> {
+    const apt = this.apartment();
+    if (!apt || !this.currentUser()) {
+      return;
+    }
+    this.requestingOwnership.set(true);
+    this.error.set('');
+    try {
+      await this.data.createOwnershipRequest(apt);
+      await this.refreshMyPendingRequest(apt.id, this.currentUser()!.uid);
+      this.notice.set('Admin access request submitted. The current administrator will review it.');
+    } catch (error) {
+      this.error.set(
+        error instanceof Error ? error.message : 'Could not submit ownership request.',
+      );
+    } finally {
+      this.requestingOwnership.set(false);
+    }
+  }
+
+  protected async acceptActiveInvitation(): Promise<void> {
+    const apt = this.apartment();
+    const inv = this.activeInvitation();
+    if (!apt || !inv) {
+      return;
+    }
+    this.acceptingInvitation.set(true);
+    this.error.set('');
+    this.invitationError.set('');
+    try {
+      await this.data.acceptOwnershipInvitation(apt.id, inv.id);
+      this.activeInvitation.set(null);
+      this.notice.set('Invitation accepted. You are now the administrator of this apartment.');
+      await this.loadApartment(apt.id);
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : 'Could not accept ownership invitation.';
+      this.invitationError.set(msg);
+      this.error.set(msg);
+    } finally {
+      this.acceptingInvitation.set(false);
+    }
+  }
+
+  protected requestDeleteSelectedBill(bill: MonthlyBill): void {
+    const apartment = this.apartment();
+    if (!apartment || !this.isAppAdmin()) {
+      return;
+    }
+    this.openConfirm({
+      title: `Delete ${this.monthLabel(bill.month)} bill?`,
+      message: `This permanently removes the saved monthly bill for ${this.monthLabel(bill.month)}. This action is recorded in audit history.`,
+      confirmLabel: 'Delete bill',
+      action: async () => {
+        this.saving.set(true);
+        try {
+          await this.data.deleteMonth(apartment, bill.month);
+          const months = await this.data.listMonths(apartment.id);
+          this.months.set(months);
+          this.notice.set(`Deleted ${this.monthLabel(bill.month)} bill.`);
+        } catch (error) {
+          this.error.set(error instanceof Error ? `Could not delete bill. ${error.message}` : 'Could not delete bill.');
+        } finally {
+          this.saving.set(false);
+        }
+      },
+    });
   }
 
   protected copyApartmentLink(): void {
@@ -465,45 +624,27 @@ export class ApartmentPage implements OnInit, OnDestroy {
       return;
     }
 
+    if (!this.currentUser()) {
+      await this.signInFromApartment();
+      if (!this.isAppAdmin()) {
+        return;
+      }
+    }
+
+    if (!this.isAppAdmin()) {
+      await this.refreshMyPendingRequest(apartment.id, this.currentUser()!.uid);
+      this.showNonAdminModal.set(true);
+      return;
+    }
+
     if (!this.isEditableMonth(monthId)) {
       this.error.set('You can edit bills for the previous, current, or next month.');
       return;
     }
 
     this.selectedMonth.set(monthId);
-    this.editing.set(false);
-
-    if (this.isAppAdmin()) {
-      this.loadDraft(this.months().find((bill) => bill.month === monthId) ?? null);
-      this.showingTokenForm.set(false);
-      this.showEditorToken.set(false);
-      this.editing.set(true);
-      return;
-    }
-
-    this.editorToken = '';
-    const savedToken = this.readEditorToken(apartment.id);
-    if (!savedToken) {
-      this.showingTokenForm.set(true);
-      return;
-    }
-
-    this.saving.set(true);
-    try {
-      await this.data.verifyEditorToken(apartment.id, savedToken, monthId);
-      this.editorToken = savedToken;
-      this.loadDraft(this.months().find((bill) => bill.month === monthId) ?? null);
-      this.showingTokenForm.set(false);
-      this.showEditorToken.set(false);
-      this.editing.set(true);
-    } catch (error) {
-      console.error('Could not verify the saved editor code.', error);
-      this.removeEditorToken(apartment.id);
-      this.showingTokenForm.set(true);
-      this.error.set('The saved editor code could not be verified. Enter the current code again or retry when connected.');
-    } finally {
-      this.saving.set(false);
-    }
+    this.loadDraft(this.months().find((bill) => bill.month === monthId) ?? null);
+    this.editing.set(true);
   }
 
   protected async prepareNextBill(): Promise<void> {
@@ -531,46 +672,6 @@ export class ApartmentPage implements OnInit, OnDestroy {
 
   protected canEditSelectedMonth(): boolean {
     return this.isEditableMonth(this.selectedMonth());
-  }
-
-  protected async unlockEditor(): Promise<void> {
-    const token = this.editorToken.trim().toLowerCase();
-    if (!/^[a-f0-9]{48}$/.test(token)) {
-      this.error.set('Enter the 48-character editor token supplied by the apartment admin.');
-      return;
-    }
-
-    const apartment = this.apartment();
-    if (!apartment) {
-      return;
-    }
-
-    const monthId = this.selectedMonth();
-    if (!this.isEditableMonth(monthId)) {
-      this.error.set('You can edit bills for the previous, current, or next month.');
-      return;
-    }
-
-    this.saving.set(true);
-    this.error.set('');
-    try {
-      await this.data.verifyEditorToken(apartment.id, token, monthId);
-      this.editorToken = token;
-      this.saveEditorToken(apartment.id, token);
-      this.loadDraft(this.months().find((bill) => bill.month === monthId) ?? null);
-      this.showingTokenForm.set(false);
-      this.showEditorToken.set(false);
-      this.editing.set(true);
-    } catch (error) {
-      console.error('Editor token verification failed.', error);
-      this.error.set(
-        error instanceof Error
-          ? `The editor token was rejected or Firebase is unavailable. ${error.message}`
-          : 'The editor token was rejected or Firebase is unavailable.',
-      );
-    } finally {
-      this.saving.set(false);
-    }
   }
 
   protected addCustomColumn(): void {
@@ -624,17 +725,14 @@ export class ApartmentPage implements OnInit, OnDestroy {
 
   protected cancelEditing(): void {
     this.editing.set(false);
-    this.showingTokenForm.set(false);
-    this.showEditorToken.set(false);
     this.editorDirty.set(false);
     this.error.set('');
   }
 
   protected async saveMonth(): Promise<void> {
     const apartment = this.apartment();
-    const canSaveAsAdmin = this.isAppAdmin();
-    if (!apartment || (!this.editorToken && !canSaveAsAdmin)) {
-      this.error.set('Enter an editor token before saving.');
+    if (!apartment || !this.isAppAdmin()) {
+      this.error.set('You do not have permission to save bills for this apartment.');
       return;
     }
     if (!this.isEditableMonth(this.selectedMonth())) {
@@ -642,16 +740,13 @@ export class ApartmentPage implements OnInit, OnDestroy {
       return;
     }
 
+    const isNewBill = this.isNewBillSelected();
     this.error.set('');
     this.notice.set('');
     this.saving.set(true);
     try {
       const bill = this.buildBill(apartment);
-      if (this.editorToken) {
-        await this.data.saveMonth(apartment.id, this.editorToken, bill);
-      } else {
-        await this.data.saveMonthAsAdmin(apartment.id, bill);
-      }
+      await this.data.saveMonth(apartment, bill, isNewBill);
       const months = await this.data.listMonths(apartment.id);
       this.months.set(months);
       this.selectedMonth.set(bill.month);
@@ -662,8 +757,8 @@ export class ApartmentPage implements OnInit, OnDestroy {
       console.error('Could not save monthly bill.', error);
       this.error.set(
         error instanceof Error
-          ? `Could not save the bill. Check the editor token and Firestore setup. ${error.message}`
-          : 'Could not save the bill. Check the editor token and Firestore setup.',
+          ? `Could not save the bill. ${error.message}`
+          : 'Could not save the bill.',
       );
     } finally {
       this.saving.set(false);
@@ -1161,8 +1256,6 @@ export class ApartmentPage implements OnInit, OnDestroy {
     this.selectedMonth.set(month);
     this.editing.set(false);
     this.editorDirty.set(false);
-    this.showingTokenForm.set(false);
-    this.showEditorToken.set(false);
   }
 
   private async shareOrCopyText(
@@ -1245,7 +1338,8 @@ export class ApartmentPage implements OnInit, OnDestroy {
     this.notice.set('');
     this.apartment.set(null);
     this.pinnedFlatId.set('');
-    this.showEditorToken.set(false);
+    this.showNonAdminModal.set(false);
+    this.myPendingRequest.set(null);
     try {
       const [apartment, months] = await Promise.all([
         this.data.getApartment(apartmentId),
@@ -1264,6 +1358,11 @@ export class ApartmentPage implements OnInit, OnDestroy {
       const startMonth = apartment.startMonth || legacyStartMonth;
       const normalized = { ...apartment, startMonth };
       this.apartment.set(normalized);
+      const user = this.currentUser();
+      if (user && !this.permissions.isApartmentAdmin(normalized, user.uid) && !this.permissions.isSuperAdmin(user.uid)) {
+        void this.refreshMyPendingRequest(apartment.id, user.uid);
+        void this.refreshInvitationState(apartment.id, user);
+      }
       this.restorePinnedFlat(normalized);
       try {
         this.recentApartments.recordVisit({
@@ -1612,46 +1711,70 @@ export class ApartmentPage implements OnInit, OnDestroy {
     };
   }
 
-  private editorTokenStorageKey(apartmentId: string): string {
-    return `flatfolio:editor-token:${apartmentId}`;
+  private async refreshMyPendingRequest(apartmentId: string, uid: string): Promise<void> {
+    try {
+      this.myPendingRequest.set(await this.data.listMyPendingOwnershipRequest(apartmentId, uid));
+    } catch {
+      this.myPendingRequest.set(null);
+    }
+  }
+
+  private async refreshInvitationState(apartmentId: string, user: User): Promise<void> {
+    this.invitationError.set('');
+    this.activeInvitation.set(null);
+    const inviteId = this.inviteIdParam();
+    const userEmail = user.email?.trim().toLowerCase() ?? '';
+    try {
+      if (inviteId) {
+        try {
+          const inv = await this.data.getOwnershipInvitation(apartmentId, inviteId);
+          if (!inv) {
+            this.invitationError.set('This ownership invitation could not be found.');
+            return;
+          }
+          if (inv.status === 'accepted') {
+            this.invitationError.set('This ownership invitation has already been accepted.');
+            return;
+          }
+          if (inv.status === 'cancelled') {
+            this.invitationError.set('This ownership invitation has been cancelled by the administrator.');
+            return;
+          }
+          const expMs = inv.expiresAt instanceof Timestamp ? inv.expiresAt.toMillis() : inv.expiresAt?.getTime() ?? 0;
+          if (inv.status === 'expired' || expMs <= Date.now()) {
+            this.invitationError.set('This ownership invitation has expired.');
+            return;
+          }
+          if (!user.emailVerified || userEmail !== inv.invitedEmail.toLowerCase()) {
+            this.invitationError.set(
+              `This invitation is for ${inv.invitedEmail}. Please sign in with that exact Google account to accept.`,
+            );
+            return;
+          }
+          this.activeInvitation.set(inv);
+          return;
+        } catch {
+          this.invitationError.set(
+            'You cannot accept this invitation with the currently signed-in Google account. Please sign in using the exact invited Google account.',
+          );
+          return;
+        }
+      }
+
+      if (userEmail && user.emailVerified) {
+        const inv = await this.data.listMyPendingInvitation(apartmentId, userEmail);
+        if (inv && inv.status === 'pending') {
+          this.activeInvitation.set(inv);
+        }
+      }
+    } catch {
+      // Non-blocking: visitors without matching invitations simply see normal public view.
+    }
   }
 
   private isEditableMonth(month: string): boolean {
-    return this.isAppAdmin() ? isValidMonthId(month) : isEditableMonthId(month);
-  }
-
-  private readEditorToken(apartmentId: string): string | null {
-    try {
-      const token = localStorage.getItem(this.editorTokenStorageKey(apartmentId));
-      if (token && /^[a-f0-9]{48}$/.test(token)) {
-        return token;
-      }
-      if (token) {
-        this.removeEditorToken(apartmentId);
-      }
-      return null;
-    } catch (error) {
-      console.error('Could not read the saved editor code.', error);
-      this.notice.set('Could not access saved editor code in this browser. You may need to enter it again.');
-      return null;
-    }
-  }
-
-  private saveEditorToken(apartmentId: string, token: string): void {
-    try {
-      localStorage.setItem(this.editorTokenStorageKey(apartmentId), token);
-    } catch (error) {
-      console.error('Could not save the editor code in this browser.', error);
-      this.notice.set('The editor code is verified, but could not be saved on this device. You may need to enter it again.');
-    }
-  }
-
-  private removeEditorToken(apartmentId: string): void {
-    try {
-      localStorage.removeItem(this.editorTokenStorageKey(apartmentId));
-    } catch (error) {
-      console.error('Could not remove the saved editor code.', error);
-      this.notice.set('Could not clear the saved editor code from this browser.');
-    }
+    return this.permissions.isSuperAdmin(this.currentUser()?.uid ?? null)
+      ? isValidMonthId(month)
+      : isEditableMonthId(month);
   }
 }

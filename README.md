@@ -46,10 +46,43 @@ Flatfolio helps apartment communities record shared expenses, divide charges acr
 | Route | Purpose |
 | --- | --- |
 | `/` | Flatfolio home page |
-| `/:apartmentId` | Public apartment bill view and editor |
-| `/admin` | Google-authenticated apartment administration |
+| `/:apartmentId` | Public apartment bill view and admin bill editor |
+| `/apartment/:apartmentId/fund` | Yearly Apartment Fund (also accessible at `/:apartmentId/fund`) |
+| `/admin` | Google-authenticated My Apartments dashboard |
 | `/admin/apartments/new` | Create a new apartment |
-| `/admin/apartments/:apartmentId` | Edit an apartment |
+| `/admin/apartments/:apartmentId` | Apartment settings, billing setup, ownership requests, and audit history |
+| `/super-admin` | Trusted Super Admin dashboard |
+
+## Local Development with Firebase Emulators
+
+Development builds (`ng serve`) automatically connect to local Firebase Emulators (`src/environments/environment.development.ts`). Production builds (`ng build`) never connect to emulators (`src/environments/environment.ts`).
+
+| Emulator | Port |
+| --- | ---: |
+| Authentication | 9099 |
+| Firestore | 8080 |
+| Hosting | 5000 |
+| Emulator UI | 4000 |
+
+Start the emulators:
+
+```bash
+npm run emulators
+```
+
+Start with persisted local data import/export:
+
+```bash
+npm run emulators:persisted
+```
+
+Run automated Firestore Security Rules tests against the emulator:
+
+```bash
+npm run test:rules
+```
+
+For production deployment, migration, and rollback steps, see [DEPLOYMENT.md](./DEPLOYMENT.md).
 
 ## Getting Started
 

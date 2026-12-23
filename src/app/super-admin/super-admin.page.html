@@ -1,0 +1,285 @@
+<div class="super-admin-page">
+  <div class="container super-admin-container">
+    <app-site-header [compact]="true">
+      <a class="header-action" routerLink="/admin">
+        <i class="bi bi-buildings" aria-hidden="true"></i>
+        <span>My apartments</span>
+      </a>
+    </app-site-header>
+
+    @if (error()) {
+      <app-toast [message]="error()" kind="error" (dismissed)="clearError()"></app-toast>
+    } @else if (notice()) {
+      <app-toast [message]="notice()" kind="success" (dismissed)="clearNotice()"></app-toast>
+    }
+
+    @if (pendingConfirm(); as confirmConfig) {
+      <app-confirm-dialog
+        [title]="confirmConfig.title"
+        [message]="confirmConfig.message"
+        [confirmLabel]="confirmConfig.confirmLabel"
+        [destructive]="confirmConfig.destructive"
+        (confirmed)="onConfirmed()"
+        (cancelled)="onConfirmCancelled()"
+      />
+    }
+
+    <section class="page-heading mt-3">
+      <div>
+        <p class="eyebrow mb-1">
+          <i class="bi bi-shield-fill-check" aria-hidden="true"></i> SUPER ADMIN
+        </p>
+        <h1>Platform Overview</h1>
+        <p class="small fg-secondary mb-0">
+          Manage all apartments, billing, yearly funds, statuses, and ownership transfers.
+        </p>
+      </div>
+    </section>
+
+    <section class="stats-grid mt-3" aria-label="Platform metrics">
+      <article class="stat-card">
+        <span class="stat-label">Total apartments</span>
+        <strong class="stat-value">{{ totalApartments() }}</strong>
+      </article>
+      <article class="stat-card">
+        <span class="stat-label">Active</span>
+        <strong class="stat-value text-success">{{ activeApartments() }}</strong>
+      </article>
+      <article class="stat-card">
+        <span class="stat-label">Suspended</span>
+        <strong class="stat-value text-warning">{{ suspendedApartments() }}</strong>
+      </article>
+      <article class="stat-card">
+        <span class="stat-label">Pending requests</span>
+        <strong class="stat-value">{{ totalPendingRequests() }}</strong>
+      </article>
+      <article class="stat-card">
+        <span class="stat-label">Pending invites</span>
+        <strong class="stat-value">{{ totalPendingInvitations() }}</strong>
+      </article>
+      <article class="stat-card">
+        <span class="stat-label">Total flats</span>
+        <strong class="stat-value">{{ totalFlats() }}</strong>
+      </article>
+      <article class="stat-card">
+        <span class="stat-label">Latest yearly funds</span>
+        <strong class="stat-value">{{ formatPaise(totalFundPaise()) }}</strong>
+      </article>
+    </section>
+
+    <div class="toolbar mt-3">
+      <input
+        type="search"
+        class="form-control search-input"
+        placeholder="Search apartment, location, ID, or admin email"
+        [ngModel]="searchTerm()"
+        (ngModelChange)="searchTerm.set($event)"
+      />
+      <select
+        class="form-control status-select"
+        [ngModel]="statusFilter()"
+        (ngModelChange)="statusFilter.set($event)"
+        aria-label="Filter by status"
+      >
+        <option value="all">All statuses</option>
+        <option value="active">Active</option>
+        <option value="suspended">Suspended</option>
+        <option value="archived">Archived</option>
+      </select>
+    </div>
+
+    @if (transferTarget(); as target) {
+      <section class="card surface-card mt-3 transfer-card">
+        <div class="card-body">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <h2 class="h6 mb-0">Ownership transfer — {{ target.name }}</h2>
+            <button type="button" class="btn btn-outline theme-secondary btn-sm" (click)="closeTransferDialog()">
+              Close
+            </button>
+          </div>
+          <p class="small fg-secondary mb-3">
+            Current admin: <strong>{{ target.adminName || target.adminEmail || target.adminUid || 'Unassigned' }}</strong>
+          </p>
+          <div class="alert alert-warning small mb-3" role="alert">
+            <strong>Ownership transfer warning</strong> — Enter the recipient’s Gmail address carefully.
+            The recipient must sign in using that exact verified Google account and explicitly accept the invitation before ownership transfers.
+          </div>
+          <form class="d-grid gap-2" (ngSubmit)="submitInviteTransfer()">
+            <div>
+              <label class="form-label small" for="sa-invite-email">Recipient Gmail / email address</label>
+              <input id="sa-invite-email" name="inviteEmail" type="email" class="form-control" [(ngModel)]="inviteEmail" placeholder="name@gmail.com" required />
+            </div>
+            <div class="form-field">
+              <input id="sa-invite-confirm" name="inviteConfirmed" type="checkbox" class="check" [(ngModel)]="inviteConfirmed" />
+              <label class="small ms-1" for="sa-invite-confirm">I have verified the email address carefully.</label>
+            </div>
+            <div class="d-flex justify-content-end mt-1">
+              <button type="submit" class="btn btn-solid theme-primary btn-sm" [disabled]="saving() || !inviteConfirmed">
+                Create invitation
+              </button>
+            </div>
+          </form>
+        </div>
+      </section>
+    }
+
+    @if (detailsRow(); as details) {
+      <section class="card surface-card mt-3" aria-label="Apartment details and audit history">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+              <h2 class="h6 mb-0">Details &amp; audit history — {{ details.apartment.name }}</h2>
+              <div class="small fg-secondary">
+                ID: {{ details.apartment.id }} · Status: {{ details.apartment.status }}
+              </div>
+            </div>
+            <button type="button" class="btn btn-outline theme-secondary btn-sm" (click)="closeDetails()">Close</button>
+          </div>
+          <div class="row g-3">
+            <div class="col-12 col-md-6">
+              <h3 class="h6">Pending access requests ({{ details.pendingRequests.length }})</h3>
+              @if (details.pendingRequests.length === 0) {
+                <p class="small fg-secondary mb-0">None</p>
+              } @else {
+                <ul class="small ps-3 mb-0">
+                  @for (req of details.pendingRequests; track req.id) {
+                    <li>{{ req.requesterName }} ({{ req.requesterEmail }}) — {{ formatDate(req.createdAt) }}</li>
+                  }
+                </ul>
+              }
+            </div>
+            <div class="col-12 col-md-6">
+              <h3 class="h6">Pending direct invitations ({{ details.pendingInvitations.length }})</h3>
+              @if (details.pendingInvitations.length === 0) {
+                <p class="small fg-secondary mb-0">None</p>
+              } @else {
+                <ul class="small ps-3 mb-0">
+                  @for (inv of details.pendingInvitations; track inv.id) {
+                    <li>{{ inv.invitedEmail }} — expires {{ formatDate(inv.expiresAt) }}</li>
+                  }
+                </ul>
+              }
+            </div>
+            <div class="col-12">
+              <h3 class="h6">Recent audit logs ({{ details.auditLogs.length }})</h3>
+              @if (details.auditLogs.length === 0) {
+                <p class="small fg-secondary mb-0">No audit entries recorded yet.</p>
+              } @else {
+                <ul class="small ps-3 mb-0">
+                  @for (log of details.auditLogs; track log.id) {
+                    <li>
+                      <strong>{{ log.action }}</strong> — {{ log.description || log.entityType }}
+                      <span class="fg-secondary">({{ log.actorEmail || log.actorUid }} · {{ log.actorRole }} · {{ formatDate(log.timestamp) }})</span>
+                    </li>
+                  }
+                </ul>
+              }
+            </div>
+          </div>
+        </div>
+      </section>
+    }
+
+    @if (loading()) {
+      <p class="fg-secondary mt-4" role="status">Loading apartments…</p>
+    } @else if (filteredRows().length === 0) {
+      <p class="fg-secondary mt-4">No apartments match your filter.</p>
+    } @else {
+      <div class="table-wrap mt-3">
+        <table class="sa-table">
+          <thead>
+            <tr>
+              <th>Apartment</th>
+              <th>Location</th>
+              <th>Admin</th>
+              <th>Created</th>
+              <th>Flats</th>
+              <th>Status</th>
+              <th>Pending</th>
+              <th>Fund</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of filteredRows(); track row.apartment.id) {
+              <tr>
+                <td data-label="Apartment">
+                  <strong>{{ row.apartment.name }}</strong>
+                  <div class="small fg-secondary font-monospace">{{ row.apartment.id }}</div>
+                </td>
+                <td data-label="Location">{{ row.apartment.location || '—' }}</td>
+                <td data-label="Admin">
+                  <div>{{ row.apartment.adminName || '—' }}</div>
+                  <div class="small fg-secondary">{{ row.apartment.adminEmail || row.apartment.adminUid || 'Unassigned' }}</div>
+                </td>
+                <td data-label="Created">{{ formatDate(row.apartment.createdAt) }}</td>
+                <td data-label="Flats">{{ row.apartment.houses.length }}</td>
+                <td data-label="Status">
+                  <span
+                    class="status-pill"
+                    [class.active]="row.apartment.status === 'active'"
+                    [class.suspended]="row.apartment.status === 'suspended'"
+                    [class.archived]="row.apartment.status === 'archived'"
+                  >
+                    {{ row.apartment.status }}
+                  </span>
+                </td>
+                <td data-label="Pending">
+                  <div class="small">
+                    @if (row.pendingRequests.length > 0) {
+                      <span class="badge rounded-pill theme-info me-1">{{ row.pendingRequests.length }} req</span>
+                    }
+                    @if (row.pendingInvitations.length > 0) {
+                      <span class="badge rounded-pill theme-warning">{{ row.pendingInvitations.length }} inv</span>
+                    }
+                    @if (row.pendingRequests.length === 0 && row.pendingInvitations.length === 0) {
+                      —
+                    }
+                  </div>
+                </td>
+                <td data-label="Fund">
+                  @if (row.latestFundYear !== null) {
+                    {{ row.latestFundYear }}: {{ formatPaise(row.latestFundTotalPaise) }}
+                  } @else {
+                    —
+                  }
+                </td>
+                <td data-label="Actions">
+                  <div class="row-actions">
+                    <a class="btn btn-outline theme-secondary btn-sm" [routerLink]="['/', row.apartment.id]">Bills</a>
+                    <a class="btn btn-outline theme-secondary btn-sm" [routerLink]="['/apartment', row.apartment.id, 'fund']">Fund</a>
+                    <a class="btn btn-outline theme-secondary btn-sm" [routerLink]="['/admin/apartments', row.apartment.id]">Settings</a>
+                    <button type="button" class="btn btn-outline theme-secondary btn-sm" (click)="openDetails(row)">
+                      Audit
+                    </button>
+                    <button type="button" class="btn btn-outline theme-secondary btn-sm" (click)="openTransferDialog(row.apartment)">
+                      Transfer
+                    </button>
+                    @if (row.apartment.status === 'active') {
+                      <button type="button" class="btn btn-outline theme-danger btn-sm" (click)="requestStatusChange(row.apartment, 'suspended')">
+                        Suspend
+                      </button>
+                    } @else {
+                      <button type="button" class="btn btn-solid theme-primary btn-sm" (click)="requestStatusChange(row.apartment, 'active')">
+                        Reactivate
+                      </button>
+                    }
+                    @if (row.apartment.status !== 'archived') {
+                      <button type="button" class="btn btn-outline theme-secondary btn-sm" (click)="requestStatusChange(row.apartment, 'archived')">
+                        Archive
+                      </button>
+                    } @else {
+                      <button type="button" class="btn btn-outline theme-danger btn-sm" (click)="requestDeleteApartment(row.apartment)">
+                        Delete
+                      </button>
+                    }
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </div>
+</div>

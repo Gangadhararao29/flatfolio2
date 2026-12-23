@@ -9,6 +9,12 @@
       }
       @if (user(); as currentUser) {
         <div class="admin-user">
+          @if (isSuperAdmin()) {
+            <a class="card-action" routerLink="/super-admin" title="Super Admin dashboard">
+              <i class="bi bi-shield-fill-check" aria-hidden="true"></i>
+              <span>Super Admin</span>
+            </a>
+          }
           <span class="admin-avatar"><i class="bi bi-person-fill" aria-hidden="true"></i></span>
           <span class="admin-user-email">{{ currentUser.email }}</span>
           <button class="signout-button" type="button" (click)="signOut()">
@@ -31,13 +37,12 @@
           <div class="login-heading">
             <span class="login-icon"><i class="bi bi-shield-lock" aria-hidden="true"></i></span>
             <div class="login-heading-copy">
-              <p class="eyebrow">APP ADMINISTRATION</p>
+              <p class="eyebrow">APARTMENT ADMINISTRATION</p>
               <h1 id="login-title">Manage your apartments.</h1>
             </div>
           </div>
           <p class="login-description">
-            Sign in to manage buildings, review access codes, and keep apartment information up to
-            date.
+            Sign in with Google to create an apartment or manage the apartments you administer.
           </p>
           <button class="google-button" type="button" (click)="signIn()">
             <i class="bi bi-google" aria-hidden="true"></i>
@@ -47,8 +52,8 @@
           <p class="login-note">
             <i class="bi bi-info-circle" aria-hidden="true"></i>
             <span>
-              Restricted to the authorized app administrator. <br />
-              Please reach out to <a [href]="'mailto:' + adminEmail">admin</a> for assistance.
+              Public apartment viewing does not require sign-in. <br />
+              Need help? Contact <a [href]="'mailto:' + supportEmail">support</a>.
             </span>
           </p>
         </section>
@@ -57,9 +62,11 @@
       <main class="portfolio">
         <section class="page-heading" aria-labelledby="portfolio-title">
           <div>
-            <p class="eyebrow">ADMINISTRATION</p>
+            <p class="eyebrow">MY APARTMENTS</p>
             <h1 id="portfolio-title">Your apartments</h1>
-            <p class="page-description">Manage building details and editor access in one place.</p>
+            <p class="page-description">
+              Manage building details, monthly bills, Apartment Fund, and ownership requests.
+            </p>
           </div>
           <span class="portfolio-icon"><i class="bi bi-buildings" aria-hidden="true"></i></span>
         </section>
@@ -84,7 +91,7 @@
         @if (loading()) {
           <div class="apartment-list" role="status" aria-label="Loading apartments">
             <span class="visually-hidden">Loading apartments...</span>
-            @for (item of [1, 2, 3]; track item) {
+            @for (item of [1, 2]; track item) {
               <div class="apartment-card skeleton-card" aria-hidden="true">
                 <div class="d-flex justify-content-between align-items-center gap-3 mb-3">
                   <div class="d-flex align-items-center gap-3 flex-grow-1">
@@ -96,7 +103,6 @@
                   </div>
                   <div class="ff-skeleton" style="width: 8rem; height: 2.2rem"></div>
                 </div>
-                <div class="ff-skeleton" style="width: 100%; height: 3rem"></div>
               </div>
             }
           </div>
@@ -108,7 +114,7 @@
               {{
                 searchTerm().trim()
                   ? 'Try another name, location, or apartment ID.'
-                  : 'Add your first apartment to start organizing its bills.'
+                  : 'Create your first apartment to start managing monthly bills and the yearly Apartment Fund.'
               }}
             </p>
             @if (!searchTerm().trim()) {
@@ -131,6 +137,11 @@
                       <div class="apartment-title-row">
                         <h2>{{ apartment.name }}</h2>
                         <span class="flat-count">{{ apartment.houses.length }} flats</span>
+                        @if (apartment.status !== 'active') {
+                          <span class="badge rounded-pill theme-warning text-capitalize">
+                            {{ apartment.status }}
+                          </span>
+                        }
                       </div>
                       @if (apartment.location) {
                         <p>
@@ -141,55 +152,18 @@
                   </div>
                   <div class="apartment-actions">
                     <a class="card-action" [routerLink]="['/admin/apartments', apartment.id]">
-                      <i class="bi bi-pencil-square" aria-hidden="true"></i>
-                      Edit
+                      <i class="bi bi-gear" aria-hidden="true"></i>
+                      Settings
+                    </a>
+                    <a class="card-action" [routerLink]="['/apartment', apartment.id, 'fund']">
+                      <i class="bi bi-piggy-bank" aria-hidden="true"></i>
+                      Fund
                     </a>
                     <a class="card-action" [routerLink]="['/', apartment.id]">
                       <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
-                      Visit
+                      Open
                     </a>
                   </div>
-                </div>
-
-                <div class="access-panel">
-                  <div class="access-heading">
-                    <span><i class="bi bi-key" aria-hidden="true"></i> Editor access code</span>
-                  </div>
-                  @if (editorTokens().get(apartment.id); as code) {
-                    <div class="code-row">
-                      <code class="access-code-value">
-                        {{ tokenVisible(apartment.id) ? code : maskedCode(code) }}
-                      </code>
-                      <div class="code-actions">
-                        <button
-                          class="code-icon-button"
-                          type="button"
-                          (click)="toggleCodeVisibility(apartment.id)"
-                          aria-label="Show access code"
-                          [attr.title]="
-                            tokenVisible(apartment.id) ? 'Hide access code' : 'Show access code'
-                          "
-                          [attr.aria-pressed]="tokenVisible(apartment.id)"
-                        >
-                          <i
-                            [class]="tokenVisible(apartment.id) ? 'bi bi-eye-slash' : 'bi bi-eye'"
-                            aria-hidden="true"
-                          ></i>
-                        </button>
-                        <button
-                          class="code-icon-button"
-                          type="button"
-                          (click)="copyCode(apartment.id)"
-                          aria-label="Copy access code"
-                          title="Copy access code"
-                        >
-                          <i class="bi bi-copy" aria-hidden="true"></i>
-                        </button>
-                      </div>
-                    </div>
-                  } @else {
-                    <p class="no-code">No active code. Edit this apartment to issue one.</p>
-                  }
                 </div>
               </article>
             }

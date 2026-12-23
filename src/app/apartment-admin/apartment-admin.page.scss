@@ -556,6 +556,169 @@
   }
 }
 
+/* Ownership requests & Audit history (mobile-first) */
+.section-heading-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0 0 0.5rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #1d2925;
+
+  .section-icon {
+    width: 2rem;
+    font-size: 0.95rem;
+    border-radius: 0.6rem;
+  }
+}
+
+.owner-summary {
+  overflow-wrap: anywhere;
+}
+
+.owner-email {
+  display: inline-block;
+  margin-left: 0.25rem;
+}
+
+.request-list {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.request-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.85rem;
+  border: 1px solid #e6ebe4;
+  border-radius: 0.8rem;
+  background: #fafbf8;
+}
+
+.request-info {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.request-name {
+  font-size: 0.95rem;
+  color: #1d2925;
+}
+
+.request-email {
+  font-size: 0.82rem;
+  color: #4f635a;
+  overflow-wrap: anywhere;
+}
+
+.request-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.78rem;
+  color: #718078;
+}
+
+.request-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+
+  .btn {
+    min-height: 2.55rem;
+  }
+}
+
+.audit-list {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.audit-item {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.75rem 0.85rem;
+  border: 1px solid #e6ebe4;
+  border-radius: 0.75rem;
+  background: #fafbf8;
+}
+
+.audit-main {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.audit-action {
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: #1d2925;
+  overflow-wrap: anywhere;
+}
+
+.audit-role-badge {
+  flex: 0 0 auto;
+  padding: 0.18rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid #dce5dc;
+  background: #e8f1eb;
+  color: #1f6f5c;
+  font-size: 0.7rem;
+  font-weight: 650;
+  white-space: nowrap;
+
+  &.super {
+    background: #eff6ff;
+    border-color: #bfdbfe;
+    color: #1e40af;
+  }
+}
+
+.audit-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.78rem;
+  color: #64746c;
+}
+
+.audit-actor,
+.audit-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 640px) {
+  .request-card {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .request-actions {
+    display: flex;
+    flex-shrink: 0;
+
+    .btn {
+      min-height: auto;
+    }
+  }
+
+  .audit-meta {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .apartment-admin-page *,
   .apartment-admin-page *::before,
