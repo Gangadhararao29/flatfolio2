@@ -29,7 +29,10 @@ describe('bill calculations and share helpers', () => {
       { id: 'watchman', label: 'Watchman', group: 'common', fixedAmountCents: 0, usageUnit: '' },
       { id: 'water', label: 'Water', group: 'water', fixedAmountCents: 0, usageUnit: 'kL' },
     ],
-    editorTokenVersion: 1,
+    adminUid: 'admin-1',
+    adminEmail: 'admin@example.com',
+    adminName: 'Test Admin',
+    status: 'active',
   };
 
   const bill: MonthlyBill = {

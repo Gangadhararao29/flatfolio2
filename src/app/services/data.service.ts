@@ -1,16 +1,41 @@
-import { Injectable } from '@angular/core';
-import { firebaseApp } from './firebase';
+import { inject, Injectable } from '@angular/core';
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  orderBy,
+  query,
+  runTransaction,
+  serverTimestamp,
+  setDoc,
+  Timestamp,
+  updateDoc,
+  where,
+  writeBatch,
+} from 'firebase/firestore';
 import {
   Apartment,
+  ApartmentFundCharge,
+  ApartmentFundYear,
+  ApartmentStatus,
+  AuditActorRole,
+  AuditLog,
   ChargeCategory,
   DEFAULT_CATEGORIES,
   DEFAULT_EXPENSE_GROUPS,
   ExpenseGroup,
   House,
+  isApartmentStatus,
   isExpenseGroup,
   MonthlyBill,
+  OwnershipRequest,
+  OwnershipRequestStatus,
 } from '../models/models';
+import { firebaseAuth, firestoreDb } from './firebase';
 import { currentMonthId, isValidMonthId } from './month-utils';
+import { PermissionService } from './permission.service';
 
 function legacyExpenseGroupId(
   value: unknown,
@@ -118,54 +143,47 @@ export function normalizeApartment(id: string, data: Record<string, unknown>): A
     categories: Array.isArray(data['categories'])
       ? normalizedCategories
       : DEFAULT_CATEGORIES.map((category) => ({ ...category })),
-    editorTokenVersion: Number.isSafeInteger(version) && Number(version) >= 0 ? Number(version) : 0,
+    adminUid: typeof data['adminUid'] === 'string' ? data['adminUid'] : '',
+    adminEmail: typeof data['adminEmail'] === 'string' ? data['adminEmail'] : '',
+    adminName: typeof data['adminName'] === 'string' ? data['adminName'] : '',
+    status: isApartmentStatus(data['status']) ? data['status'] : 'active',
+    createdAt: (data['createdAt'] as Timestamp | Date | undefined) ?? null,
+    updatedAt: (data['updatedAt'] as Timestamp | Date | undefined) ?? null,
+    ...(Number.isSafeInteger(version) && Number(version) >= 0 ? { editorTokenVersion: Number(version) } : {}),
   };
 }
 
 @Injectable({ providedIn: 'root' })
 export class DataService {
+  private readonly permissions = inject(PermissionService);
+
   async listApartments(): Promise<Apartment[]> {
-    const { firestore, db } = await this.firestore();
-    const { collection, getDocs, orderBy, query } = firestore;
-    const snapshot = await getDocs(query(collection(db, 'apartments'), orderBy('name')));
+    const snapshot = await getDocs(query(collection(firestoreDb, 'apartments'), orderBy('name')));
     return snapshot.docs.map((item) => normalizeApartment(item.id, item.data()));
   }
 
-  async listEditorTokens(apartments: Apartment[]): Promise<Map<string, string>> {
-    const { firestore, db } = await this.firestore();
-    const { collection, getDocs, query, where } = firestore;
-    const tokenResults = await Promise.all(apartments.map(async (apartment) => {
-      const snapshot = await getDocs(
-        query(collection(db, 'apartmentEditorTokens'), where('apartmentId', '==', apartment.id)),
-      );
-      const activeTokens = snapshot.docs.filter((item) => (
-        item.data()['version'] === apartment.editorTokenVersion
-      ));
-      if (activeTokens.length > 1) {
-        throw new Error(`Multiple active editor codes were found for ${apartment.name}.`);
-      }
-      return { apartmentId: apartment.id, token: activeTokens[0]?.id };
-    }));
-
-    return new Map(
-      tokenResults.flatMap(({ apartmentId, token }) => token ? [[apartmentId, token] as const] : []),
+  async listApartmentsByAdmin(adminUid: string): Promise<Apartment[]> {
+    if (!adminUid) {
+      return [];
+    }
+    const snapshot = await getDocs(
+      query(collection(firestoreDb, 'apartments'), where('adminUid', '==', adminUid)),
     );
+    return snapshot.docs
+      .map((item) => normalizeApartment(item.id, item.data()))
+      .sort((a, b) => a.name.localeCompare(b.name));
   }
 
   async getApartment(apartmentId: string): Promise<Apartment | null> {
-    const { firestore, db } = await this.firestore();
-    const { doc, getDoc } = firestore;
-    const snapshot = await getDoc(doc(db, 'apartments', apartmentId));
+    const snapshot = await getDoc(doc(firestoreDb, 'apartments', apartmentId));
     return snapshot.exists()
       ? normalizeApartment(snapshot.id, snapshot.data())
       : null;
   }
 
   async listMonths(apartmentId: string): Promise<MonthlyBill[]> {
-    const { firestore, db } = await this.firestore();
-    const { collection, getDocs, orderBy, query } = firestore;
     const snapshot = await getDocs(
-      query(collection(db, 'apartments', apartmentId, 'months'), orderBy('month', 'desc')),
+      query(collection(firestoreDb, 'apartments', apartmentId, 'months'), orderBy('month', 'desc')),
     );
     return snapshot.docs.map((item) => ({
       ...item.data(),
@@ -178,140 +196,157 @@ export class DataService {
     location: string;
     startMonth: string;
     houses: string[];
-  }): Promise<{ apartmentId: string; editorToken: string }> {
-    const { firestore, db } = await this.firestore();
-    const { collection, doc, runTransaction } = firestore;
+  }): Promise<{ apartmentId: string }> {
+    const user = this.requireSignedInUser();
     if (!isValidMonthId(input.startMonth) || input.startMonth > currentMonthId()) {
       throw new Error('Choose a valid start month that is not in the future.');
     }
 
-    const apartmentRef = doc(collection(db, 'apartments'));
-    const editorToken = this.generateSecret();
-    const editorTokenRef = doc(db, 'apartmentEditorTokens', editorToken);
-    const editorTokenVersion = 1;
+    const apartmentRef = doc(collection(firestoreDb, 'apartments'));
     const houses: House[] = input.houses.map((number) => ({
       id: crypto.randomUUID(),
       number,
     }));
 
-    await runTransaction(db, async (transaction) => {
-      const existingApartment = await transaction.get(apartmentRef);
-      if (existingApartment.exists()) {
-        throw new Error('An apartment with this ID already exists. Please try again.');
-      }
-
-      transaction.set(apartmentRef, {
-        uniqueId: apartmentRef.id,
-        name: input.name.trim(),
-        location: input.location.trim(),
-        startMonth: input.startMonth,
-        houses,
-        groups: DEFAULT_EXPENSE_GROUPS,
-        categories: DEFAULT_CATEGORIES,
-        editorTokenVersion,
-      });
-      transaction.set(editorTokenRef, {
-        apartmentId: apartmentRef.id,
-        version: editorTokenVersion,
-      });
+    const batch = writeBatch(firestoreDb);
+    batch.set(apartmentRef, {
+      uniqueId: apartmentRef.id,
+      name: input.name.trim(),
+      location: input.location.trim(),
+      startMonth: input.startMonth,
+      houses,
+      groups: DEFAULT_EXPENSE_GROUPS,
+      categories: DEFAULT_CATEGORIES,
+      adminUid: user.uid,
+      adminEmail: user.email ?? '',
+      adminName: user.displayName ?? user.email ?? 'Administrator',
+      status: 'active' as ApartmentStatus,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
     });
+    this.addAuditLogToBatch(batch, apartmentRef.id, {
+      actorRole: this.permissions.isSuperAdmin(user.uid) ? 'super-admin' : 'apartment-admin',
+      action: 'apartment_created',
+      entityType: 'apartment',
+      entityId: apartmentRef.id,
+      description: `Created apartment "${input.name.trim()}"`,
+    });
+    await batch.commit();
 
-    return { apartmentId: apartmentRef.id, editorToken };
+    return { apartmentId: apartmentRef.id };
   }
 
   async updateCategories(
-    apartmentId: string,
+    apartment: Apartment,
     groups: ExpenseGroup[],
     categories: ChargeCategory[],
   ): Promise<void> {
-    const { firestore, db } = await this.firestore();
-    const { doc, updateDoc } = firestore;
-    await updateDoc(doc(db, 'apartments', apartmentId), { groups, categories });
+    const role = this.requireActorRole(apartment);
+    const batch = writeBatch(firestoreDb);
+    batch.update(doc(firestoreDb, 'apartments', apartment.id), {
+      groups,
+      categories,
+      updatedAt: serverTimestamp(),
+    });
+    this.addAuditLogToBatch(batch, apartment.id, {
+      actorRole: role,
+      action: 'apartment_settings_changed',
+      entityType: 'apartment',
+      entityId: apartment.id,
+      description: 'Updated billing groups and expense categories',
+    });
+    await batch.commit();
   }
 
   async updateApartment(
-    apartmentId: string,
+    apartment: Apartment,
     input: { name: string; location: string; startMonth: string; houses: House[] },
   ): Promise<void> {
     if (!isValidMonthId(input.startMonth) || input.startMonth > currentMonthId()) {
       throw new Error('Choose a valid start month that is not in the future.');
     }
-
-    const { firestore, db } = await this.firestore();
-    const { doc, updateDoc } = firestore;
-    await updateDoc(doc(db, 'apartments', apartmentId), {
+    const role = this.requireActorRole(apartment);
+    const batch = writeBatch(firestoreDb);
+    batch.update(doc(firestoreDb, 'apartments', apartment.id), {
       name: input.name.trim(),
       location: input.location.trim(),
       startMonth: input.startMonth,
       houses: input.houses,
+      updatedAt: serverTimestamp(),
     });
+    this.addAuditLogToBatch(batch, apartment.id, {
+      actorRole: role,
+      action: 'apartment_settings_changed',
+      entityType: 'apartment',
+      entityId: apartment.id,
+      description: `Updated details for "${input.name.trim()}"`,
+      changes: {
+        name: { from: apartment.name, to: input.name.trim() },
+        location: { from: apartment.location, to: input.location.trim() },
+      },
+    });
+    await batch.commit();
   }
 
-  async rotateEditorToken(apartmentId: string): Promise<string> {
-    const { firestore, db } = await this.firestore();
-    const { doc, getDoc, writeBatch } = firestore;
-    const apartmentRef = doc(db, 'apartments', apartmentId);
-    const apartment = await getDoc(apartmentRef);
-    if (!apartment.exists()) {
-      throw new Error('Apartment no longer exists.');
+  async updateApartmentStatus(apartment: Apartment, status: ApartmentStatus): Promise<void> {
+    const user = this.requireSignedInUser();
+    if (!this.permissions.isSuperAdmin(user.uid)) {
+      throw new Error('Only Super Admin can change apartment status.');
     }
-
-    const version = Number(apartment.data()['editorTokenVersion'] ?? 0) + 1;
-    const editorToken = this.generateSecret();
-    const batch = writeBatch(db);
-    batch.update(apartmentRef, { editorTokenVersion: version });
-    batch.set(doc(db, 'apartmentEditorTokens', editorToken), {
-      apartmentId,
-      version,
+    const batch = writeBatch(firestoreDb);
+    batch.update(doc(firestoreDb, 'apartments', apartment.id), {
+      status,
+      updatedAt: serverTimestamp(),
     });
-    await batch.commit();
-    return editorToken;
-  }
-
-  async saveMonth(apartmentId: string, editorToken: string, bill: MonthlyBill): Promise<void> {
-    const { firestore, db } = await this.firestore();
-    const { doc, writeBatch } = firestore;
-    const proofId = `${apartmentId}_${bill.month}`;
-    const proofNonce = this.generateSecret();
-    const batch = writeBatch(db);
-
-    batch.set(doc(db, 'editorWriteProofs', proofId), {
-      apartmentId,
-      monthId: bill.month,
-      token: editorToken,
-      nonce: proofNonce,
-    });
-    batch.set(doc(db, 'apartments', apartmentId, 'months', bill.month), {
-      ...bill,
-      proofId,
-      proofNonce,
+    this.addAuditLogToBatch(batch, apartment.id, {
+      actorRole: 'super-admin',
+      action: status === 'suspended' ? 'apartment_suspended' : status === 'active' ? 'apartment_reactivated' : 'apartment_archived',
+      entityType: 'apartment',
+      entityId: apartment.id,
+      description: `Changed apartment status from ${apartment.status} to ${status}`,
+      changes: { status: { from: apartment.status, to: status } },
     });
     await batch.commit();
   }
 
-  async saveMonthAsAdmin(apartmentId: string, bill: MonthlyBill): Promise<void> {
-    const { firestore, db } = await this.firestore();
-    const { doc, setDoc } = firestore;
-    await setDoc(doc(db, 'apartments', apartmentId, 'months', bill.month), bill);
+  async saveMonth(apartment: Apartment, bill: MonthlyBill, isNewBill: boolean): Promise<void> {
+    const role = this.requireActorRole(apartment);
+    const { proofId: _proofId, proofNonce: _proofNonce, ...cleanBill } = bill;
+    const batch = writeBatch(firestoreDb);
+    batch.set(doc(firestoreDb, 'apartments', apartment.id, 'months', bill.month), cleanBill);
+    this.addAuditLogToBatch(batch, apartment.id, {
+      actorRole: role,
+      action: isNewBill ? 'bill_created' : 'bill_edited',
+      entityType: 'month',
+      entityId: bill.month,
+      description: `${isNewBill ? 'Created' : 'Updated'} monthly bill for ${bill.month}`,
+    });
+    await batch.commit();
+  }
+
+  async deleteMonth(apartment: Apartment, monthId: string): Promise<void> {
+    const role = this.requireActorRole(apartment);
+    const batch = writeBatch(firestoreDb);
+    batch.delete(doc(firestoreDb, 'apartments', apartment.id, 'months', monthId));
+    this.addAuditLogToBatch(batch, apartment.id, {
+      actorRole: role,
+      action: 'bill_deleted',
+      entityType: 'month',
+      entityId: monthId,
+      description: `Deleted monthly bill for ${monthId}`,
+    });
+    await batch.commit();
   }
 
   async deleteApartment(apartmentId: string): Promise<void> {
-    const { firestore, db } = await this.firestore();
-    const { collection, doc, getDocs, query, where, writeBatch } = firestore;
-
-    const [monthsSnap, tokensSnap] = await Promise.all([
-      getDocs(collection(db, 'apartments', apartmentId, 'months')),
-      getDocs(query(collection(db, 'apartmentEditorTokens'), where('apartmentId', '==', apartmentId))),
-    ]);
-
+    const monthsSnap = await getDocs(collection(firestoreDb, 'apartments', apartmentId, 'months'));
     const refs = [
       ...monthsSnap.docs.map((item) => item.ref),
-      ...tokensSnap.docs.map((item) => item.ref),
-      doc(db, 'apartments', apartmentId),
+      doc(firestoreDb, 'apartments', apartmentId),
     ];
 
     for (let index = 0; index < refs.length; index += 450) {
-      const batch = writeBatch(db);
+      const batch = writeBatch(firestoreDb);
       for (const ref of refs.slice(index, index + 450)) {
         batch.delete(ref);
       }
@@ -319,26 +354,445 @@ export class DataService {
     }
   }
 
-  async verifyEditorToken(apartmentId: string, editorToken: string, monthId: string): Promise<void> {
-    const { firestore, db } = await this.firestore();
-    const proofId = `${apartmentId}_${monthId}`;
-    const batch = firestore.writeBatch(db);
-    batch.set(firestore.doc(db, 'editorWriteProofs', proofId), {
-      apartmentId,
-      monthId,
-      token: editorToken,
-      nonce: this.generateSecret(),
+  // ===== Ownership Transfer Requests =====
+
+  async createOwnershipRequest(apartment: Apartment): Promise<string> {
+    const user = this.requireSignedInUser();
+    if (apartment.adminUid === user.uid) {
+      throw new Error('You are already the administrator of this apartment.');
+    }
+    if (apartment.status !== 'active') {
+      throw new Error('Ownership requests cannot be submitted for inactive apartments.');
+    }
+    const existingSnap = await getDocs(
+      query(
+        collection(firestoreDb, 'apartments', apartment.id, 'ownershipRequests'),
+        where('requesterUid', '==', user.uid),
+        where('status', '==', 'pending'),
+      ),
+    );
+    if (!existingSnap.empty) {
+      throw new Error('You already have a pending ownership request for this apartment.');
+    }
+
+    const reqRef = doc(collection(firestoreDb, 'apartments', apartment.id, 'ownershipRequests'));
+    await setDoc(reqRef, {
+      requesterUid: user.uid,
+      requesterEmail: user.email ?? '',
+      requesterName: user.displayName ?? user.email ?? 'User',
+      status: 'pending' as OwnershipRequestStatus,
+      createdAt: serverTimestamp(),
+    });
+    return reqRef.id;
+  }
+
+  async listOwnershipRequests(apartmentId: string): Promise<OwnershipRequest[]> {
+    const snapshot = await getDocs(
+      query(
+        collection(firestoreDb, 'apartments', apartmentId, 'ownershipRequests'),
+        orderBy('createdAt', 'desc'),
+      ),
+    );
+    return snapshot.docs.map((item) => {
+      const data = item.data();
+      return {
+        id: item.id,
+        requesterUid: String(data['requesterUid'] ?? ''),
+        requesterEmail: String(data['requesterEmail'] ?? ''),
+        requesterName: String(data['requesterName'] ?? ''),
+        status: (data['status'] as OwnershipRequestStatus) ?? 'pending',
+        createdAt: (data['createdAt'] as Timestamp | Date | undefined) ?? null,
+        reviewedAt: (data['reviewedAt'] as Timestamp | Date | undefined) ?? null,
+        reviewedByUid: typeof data['reviewedByUid'] === 'string' ? data['reviewedByUid'] : undefined,
+        reviewedByEmail: typeof data['reviewedByEmail'] === 'string' ? data['reviewedByEmail'] : undefined,
+      };
+    });
+  }
+
+  async listMyPendingOwnershipRequest(apartmentId: string, uid: string): Promise<OwnershipRequest | null> {
+    const snapshot = await getDocs(
+      query(
+        collection(firestoreDb, 'apartments', apartmentId, 'ownershipRequests'),
+        where('requesterUid', '==', uid),
+        where('status', '==', 'pending'),
+      ),
+    );
+    if (snapshot.empty) {
+      return null;
+    }
+    const item = snapshot.docs[0];
+    const data = item.data();
+    return {
+      id: item.id,
+      requesterUid: String(data['requesterUid'] ?? ''),
+      requesterEmail: String(data['requesterEmail'] ?? ''),
+      requesterName: String(data['requesterName'] ?? ''),
+      status: 'pending',
+      createdAt: (data['createdAt'] as Timestamp | Date | undefined) ?? null,
+    };
+  }
+
+  async cancelOwnershipRequest(apartmentId: string, requestId: string): Promise<void> {
+    await updateDoc(
+      doc(firestoreDb, 'apartments', apartmentId, 'ownershipRequests', requestId),
+      {
+        status: 'cancelled',
+        reviewedAt: serverTimestamp(),
+      },
+    );
+  }
+
+  async reviewOwnershipRequest(
+    apartment: Apartment,
+    requestId: string,
+    decision: 'approved' | 'rejected',
+  ): Promise<void> {
+    const user = this.requireSignedInUser();
+    const role = this.requireActorRole(apartment);
+
+    const pendingSnap = decision === 'approved'
+      ? await getDocs(
+          query(
+            collection(firestoreDb, 'apartments', apartment.id, 'ownershipRequests'),
+            where('status', '==', 'pending'),
+          ),
+        )
+      : null;
+
+    const apartmentRef = doc(firestoreDb, 'apartments', apartment.id);
+    const requestRef = doc(firestoreDb, 'apartments', apartment.id, 'ownershipRequests', requestId);
+    const auditRef = doc(collection(firestoreDb, 'apartments', apartment.id, 'auditLogs'));
+
+    await runTransaction(firestoreDb, async (transaction) => {
+      const requestSnap = await transaction.get(requestRef);
+      if (!requestSnap.exists()) {
+        throw new Error('Ownership request no longer exists.');
+      }
+      const reqData = requestSnap.data();
+      if (reqData['status'] !== 'pending') {
+        throw new Error('This ownership request is no longer pending.');
+      }
+      const requesterUid = String(reqData['requesterUid'] ?? '');
+      const requesterEmail = String(reqData['requesterEmail'] ?? '');
+      const requesterName = String(reqData['requesterName'] ?? '');
+      if (!requesterUid) {
+        throw new Error('Ownership request is missing a valid requester UID.');
+      }
+
+      if (decision === 'approved') {
+        transaction.update(apartmentRef, {
+          adminUid: requesterUid,
+          adminEmail: requesterEmail,
+          adminName: requesterName,
+          updatedAt: serverTimestamp(),
+        });
+        transaction.update(requestRef, {
+          status: 'approved',
+          reviewedAt: serverTimestamp(),
+          reviewedByUid: user.uid,
+          reviewedByEmail: user.email ?? '',
+        });
+        if (pendingSnap) {
+          for (const other of pendingSnap.docs) {
+            if (other.id !== requestId) {
+              transaction.update(other.ref, {
+                status: 'rejected',
+                reviewedAt: serverTimestamp(),
+                reviewedByUid: user.uid,
+                reviewedByEmail: user.email ?? '',
+              });
+            }
+          }
+        }
+        transaction.set(auditRef, {
+          actorUid: user.uid,
+          actorEmail: user.email ?? '',
+          actorRole: role,
+          action: 'ownership_transferred',
+          entityType: 'apartment',
+          entityId: apartment.id,
+          timestamp: serverTimestamp(),
+          description: `Transferred ownership from ${apartment.adminEmail || apartment.adminUid} to ${requesterEmail || requesterUid}`,
+          changes: {
+            adminUid: { from: apartment.adminUid, to: requesterUid },
+            adminEmail: { from: apartment.adminEmail, to: requesterEmail },
+          },
+        });
+      } else {
+        transaction.update(requestRef, {
+          status: 'rejected',
+          reviewedAt: serverTimestamp(),
+          reviewedByUid: user.uid,
+          reviewedByEmail: user.email ?? '',
+        });
+        transaction.set(auditRef, {
+          actorUid: user.uid,
+          actorEmail: user.email ?? '',
+          actorRole: role,
+          action: 'ownership_request_rejected',
+          entityType: 'ownershipRequest',
+          entityId: requestId,
+          timestamp: serverTimestamp(),
+          description: `Rejected ownership request from ${requesterEmail || requesterUid}`,
+        });
+      }
+    });
+  }
+
+  async transferOwnershipDirect(
+    apartment: Apartment,
+    target: { uid: string; email: string; name: string },
+  ): Promise<void> {
+    const user = this.requireSignedInUser();
+    if (!this.permissions.isSuperAdmin(user.uid)) {
+      throw new Error('Only Super Admin can directly transfer ownership.');
+    }
+    const batch = writeBatch(firestoreDb);
+    batch.update(doc(firestoreDb, 'apartments', apartment.id), {
+      adminUid: target.uid.trim(),
+      adminEmail: target.email.trim(),
+      adminName: target.name.trim(),
+      updatedAt: serverTimestamp(),
+    });
+    this.addAuditLogToBatch(batch, apartment.id, {
+      actorRole: 'super-admin',
+      action: 'ownership_transferred',
+      entityType: 'apartment',
+      entityId: apartment.id,
+      description: `Super Admin transferred ownership to ${target.email.trim() || target.uid.trim()}`,
+      changes: {
+        adminUid: { from: apartment.adminUid, to: target.uid.trim() },
+        adminEmail: { from: apartment.adminEmail, to: target.email.trim() },
+      },
     });
     await batch.commit();
   }
 
-  private async firestore() {
-    const firestore = await import('firebase/firestore');
-    return { firestore, db: firestore.getFirestore(firebaseApp) };
+  // ===== Apartment Fund =====
+
+  async listFundYears(apartmentId: string): Promise<ApartmentFundYear[]> {
+    const snapshot = await getDocs(
+      query(collection(firestoreDb, 'apartments', apartmentId, 'fund'), orderBy('year', 'desc')),
+    );
+    return snapshot.docs.map((item) => {
+      const data = item.data();
+      return {
+        id: item.id,
+        year: Number(data['year'] ?? item.id),
+        totalAmountPaise: Number.isSafeInteger(data['totalAmountPaise']) ? Number(data['totalAmountPaise']) : 0,
+        createdAt: (data['createdAt'] as Timestamp | Date | undefined) ?? null,
+        updatedAt: (data['updatedAt'] as Timestamp | Date | undefined) ?? null,
+      };
+    });
   }
 
-  private generateSecret(): string {
-    const bytes = crypto.getRandomValues(new Uint8Array(24));
-    return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+  async upsertFundYear(
+    apartment: Apartment,
+    year: number,
+    totalAmountPaise: number,
+    isNewYear: boolean,
+  ): Promise<void> {
+    const role = this.requireActorRole(apartment);
+    const yearId = String(year);
+    const yearRef = doc(firestoreDb, 'apartments', apartment.id, 'fund', yearId);
+    const batch = writeBatch(firestoreDb);
+    if (isNewYear) {
+      batch.set(yearRef, {
+        year,
+        totalAmountPaise,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      batch.update(yearRef, {
+        year,
+        totalAmountPaise,
+        updatedAt: serverTimestamp(),
+      });
+    }
+    this.addAuditLogToBatch(batch, apartment.id, {
+      actorRole: role,
+      action: isNewYear ? 'fund_year_created' : 'fund_year_updated',
+      entityType: 'fundYear',
+      entityId: yearId,
+      description: `${isNewYear ? 'Created' : 'Updated'} Apartment Fund for ${year}`,
+      changes: { totalAmountPaise },
+    });
+    await batch.commit();
+  }
+
+  async listFundCharges(apartmentId: string, yearId: string): Promise<ApartmentFundCharge[]> {
+    const snapshot = await getDocs(
+      query(
+        collection(firestoreDb, 'apartments', apartmentId, 'fund', yearId, 'charges'),
+        orderBy('date', 'asc'),
+      ),
+    );
+    return snapshot.docs.map((item) => {
+      const data = item.data();
+      return {
+        id: item.id,
+        date: (data['date'] as Timestamp | Date | undefined) ?? new Date(),
+        summary: String(data['summary'] ?? ''),
+        amountPaise: Number.isSafeInteger(data['amountPaise']) ? Number(data['amountPaise']) : 0,
+        createdAt: (data['createdAt'] as Timestamp | Date | undefined) ?? null,
+        updatedAt: (data['updatedAt'] as Timestamp | Date | undefined) ?? null,
+      };
+    });
+  }
+
+  async addFundCharge(
+    apartment: Apartment,
+    yearId: string,
+    input: { date: Date; summary: string; amountPaise: number },
+  ): Promise<string> {
+    const role = this.requireActorRole(apartment);
+    const chargeRef = doc(collection(firestoreDb, 'apartments', apartment.id, 'fund', yearId, 'charges'));
+    const batch = writeBatch(firestoreDb);
+    batch.set(chargeRef, {
+      date: Timestamp.fromDate(input.date),
+      summary: input.summary.trim(),
+      amountPaise: input.amountPaise,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    this.addAuditLogToBatch(batch, apartment.id, {
+      actorRole: role,
+      action: 'fund_charge_added',
+      entityType: 'fundCharge',
+      entityId: chargeRef.id,
+      description: `Added fund charge "${input.summary.trim()}" (${yearId})`,
+      changes: { yearId, amountPaise: input.amountPaise },
+    });
+    await batch.commit();
+    return chargeRef.id;
+  }
+
+  async updateFundCharge(
+    apartment: Apartment,
+    yearId: string,
+    chargeId: string,
+    input: { date: Date; summary: string; amountPaise: number },
+  ): Promise<void> {
+    const role = this.requireActorRole(apartment);
+    const chargeRef = doc(firestoreDb, 'apartments', apartment.id, 'fund', yearId, 'charges', chargeId);
+    const batch = writeBatch(firestoreDb);
+    batch.update(chargeRef, {
+      date: Timestamp.fromDate(input.date),
+      summary: input.summary.trim(),
+      amountPaise: input.amountPaise,
+      updatedAt: serverTimestamp(),
+    });
+    this.addAuditLogToBatch(batch, apartment.id, {
+      actorRole: role,
+      action: 'fund_charge_edited',
+      entityType: 'fundCharge',
+      entityId: chargeId,
+      description: `Updated fund charge "${input.summary.trim()}" (${yearId})`,
+      changes: { yearId, amountPaise: input.amountPaise },
+    });
+    await batch.commit();
+  }
+
+  async deleteFundCharge(
+    apartment: Apartment,
+    yearId: string,
+    chargeId: string,
+    summary: string,
+  ): Promise<void> {
+    const role = this.requireActorRole(apartment);
+    const batch = writeBatch(firestoreDb);
+    batch.delete(doc(firestoreDb, 'apartments', apartment.id, 'fund', yearId, 'charges', chargeId));
+    this.addAuditLogToBatch(batch, apartment.id, {
+      actorRole: role,
+      action: 'fund_charge_deleted',
+      entityType: 'fundCharge',
+      entityId: chargeId,
+      description: `Deleted fund charge "${summary}" (${yearId})`,
+      changes: { yearId },
+    });
+    await batch.commit();
+  }
+
+  // ===== Audit Logs =====
+
+  async listAuditLogs(apartmentId: string): Promise<AuditLog[]> {
+    const snapshot = await getDocs(
+      query(
+        collection(firestoreDb, 'apartments', apartmentId, 'auditLogs'),
+        orderBy('timestamp', 'desc'),
+      ),
+    );
+    return snapshot.docs.map((item) => {
+      const data = item.data();
+      return {
+        id: item.id,
+        actorUid: String(data['actorUid'] ?? ''),
+        actorEmail: String(data['actorEmail'] ?? ''),
+        actorRole: (data['actorRole'] as AuditActorRole) ?? 'apartment-admin',
+        action: String(data['action'] ?? ''),
+        entityType: String(data['entityType'] ?? ''),
+        entityId: String(data['entityId'] ?? ''),
+        timestamp: (data['timestamp'] as Timestamp | Date | undefined) ?? null,
+        description: typeof data['description'] === 'string' ? data['description'] : undefined,
+        changes: typeof data['changes'] === 'object' && data['changes'] !== null
+          ? (data['changes'] as Record<string, unknown>)
+          : undefined,
+      };
+    });
+  }
+
+  // ===== Helpers =====
+
+  private requireSignedInUser() {
+    const user = firebaseAuth.currentUser;
+    if (!user) {
+      throw new Error('Sign in with Google to continue.');
+    }
+    return user;
+  }
+
+  private requireActorRole(apartment: Apartment): AuditActorRole {
+    const user = this.requireSignedInUser();
+    if (this.permissions.isSuperAdmin(user.uid)) {
+      return 'super-admin';
+    }
+    if (apartment.status !== 'active') {
+      throw new Error('This apartment is not active and cannot be modified.');
+    }
+    if (apartment.adminUid === user.uid) {
+      return 'apartment-admin';
+    }
+    throw new Error('You do not have permission to modify this apartment.');
+  }
+
+  private addAuditLogToBatch(
+    batch: ReturnType<typeof writeBatch>,
+    apartmentId: string,
+    input: {
+      actorRole: AuditActorRole;
+      action: string;
+      entityType: string;
+      entityId: string;
+      description?: string;
+      changes?: Record<string, unknown>;
+    },
+  ): void {
+    const user = firebaseAuth.currentUser;
+    if (!user) {
+      return;
+    }
+    const auditRef = doc(collection(firestoreDb, 'apartments', apartmentId, 'auditLogs'));
+    batch.set(auditRef, {
+      actorUid: user.uid,
+      actorEmail: user.email ?? '',
+      actorRole: input.actorRole,
+      action: input.action,
+      entityType: input.entityType,
+      entityId: input.entityId,
+      timestamp: serverTimestamp(),
+      ...(input.description ? { description: input.description } : {}),
+      ...(input.changes ? { changes: input.changes } : {}),
+    });
   }
 }

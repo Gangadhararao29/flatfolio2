@@ -10,7 +10,8 @@ describe('apartment data normalization', () => {
     expect(apartment.startMonth).toBe('');
     expect(apartment.houses).toEqual([]);
     expect(apartment.categories).toEqual(DEFAULT_CATEGORIES);
-    expect(apartment.editorTokenVersion).toBe(0);
+    expect(apartment.adminUid).toBe('');
+    expect(apartment.status).toBe('active');
   });
 
   it('keeps a valid configured start month', () => {

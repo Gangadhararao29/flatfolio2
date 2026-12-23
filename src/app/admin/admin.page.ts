@@ -1,15 +1,14 @@
-import { Component, computed, OnDestroy, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
-import { GoogleAuthProvider, getAuth, onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
-import { ADMIN_EMAIL } from '../app.config.constants';
-import { firebaseApp } from '../services/firebase';
-import { DataService } from '../services/data.service';
+import { Router, RouterLink } from '@angular/router';
+import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
+import { SUPPORT_EMAIL } from '../app.config.constants';
 import { Apartment } from '../models/models';
+import { DataService } from '../services/data.service';
+import { firebaseAuth } from '../services/firebase';
+import { PermissionService } from '../services/permission.service';
 import { SiteHeaderComponent } from '../shared/site-header/site-header.component';
 import { ToastComponent } from '../toast/toast.component';
-
-const auth = getAuth(firebaseApp);
 
 @Component({
   selector: 'app-admin-page',
@@ -18,20 +17,27 @@ const auth = getAuth(firebaseApp);
   styleUrl: './admin.page.scss',
 })
 export class AdminPage implements OnInit, OnDestroy {
-  protected readonly adminEmail = ADMIN_EMAIL;
+  protected readonly supportEmail = SUPPORT_EMAIL;
+  protected readonly permissions = inject(PermissionService);
+  private readonly router = inject(Router);
+  private readonly data = inject(DataService);
+
   protected readonly user = signal<User | null>(null);
   protected readonly apartments = signal<Apartment[]>([]);
-  protected readonly editorTokens = signal(new Map<string, string>());
-  protected readonly visibleCodes = signal(new Set<string>());
   protected readonly loading = signal(false);
   protected readonly error = signal('');
   protected readonly notice = signal('');
   protected readonly searchTerm = signal('');
 
+  protected readonly isSuperAdmin = computed(() => {
+    const u = this.user();
+    return Boolean(u && this.permissions.isSuperAdmin(u.uid));
+  });
+
   protected readonly totalFlats = computed(() =>
     this.apartments().reduce((sum, apartment) => sum + apartment.houses.length, 0),
   );
-  protected readonly activeCodeCount = computed(() => this.editorTokens().size);
+
   protected readonly filteredApartments = computed(() => {
     const term = this.searchTerm().trim().toLowerCase();
     if (!term) {
@@ -45,25 +51,23 @@ export class AdminPage implements OnInit, OnDestroy {
 
   private authSubscription?: () => void;
   private loadedForUid: string | null = null;
-
-  constructor(private readonly data: DataService) {}
+  private handlingInteractiveSignIn = false;
 
   ngOnInit(): void {
-    this.authSubscription = onAuthStateChanged(auth, (user) => {
-      if (this.isAuthorizedAdmin(user)) {
+    this.authSubscription = onAuthStateChanged(firebaseAuth, (user) => {
+      if (this.handlingInteractiveSignIn) {
+        return;
+      }
+      if (user) {
         this.user.set(user);
         if (this.loadedForUid !== user.uid) {
           this.loadedForUid = user.uid;
-          void this.loadApartments();
+          void this.loadMyApartments(user.uid, false);
         }
       } else {
         this.loadedForUid = null;
         this.user.set(null);
-        if (user) {
-          void signOut(auth);
-          this.notice.set('');
-          this.error.set(`Only verified ${ADMIN_EMAIL} can access apartment administration.`);
-        }
+        this.apartments.set([]);
       }
     });
   }
@@ -80,93 +84,50 @@ export class AdminPage implements OnInit, OnDestroy {
     this.notice.set('');
   }
 
-  protected tokenVisible(apartmentId: string): boolean {
-    return this.visibleCodes().has(apartmentId);
-  }
-
-  protected maskedCode(code: string): string {
-    return '*'.repeat(code.length);
-  }
-
-  protected toggleCodeVisibility(apartmentId: string): void {
-    this.visibleCodes.update((current) => {
-      const next = new Set(current);
-      if (next.has(apartmentId)) {
-        next.delete(apartmentId);
-      } else {
-        next.add(apartmentId);
-      }
-      return next;
-    });
-  }
-
-  protected copyCode(apartmentId: string): void {
-    this.error.set('');
-    const code = this.editorTokens().get(apartmentId);
-    if (!code) {
-      this.error.set('No active access code is available for this apartment.');
-      return;
-    }
-    if (!navigator.clipboard) {
-      this.error.set('Clipboard access is unavailable in this browser; select and copy the code manually.');
-      return;
-    }
-
-    void navigator.clipboard.writeText(code).then(
-      () => this.notice.set('Access code copied. Store it safely.'),
-      (error: unknown) => this.showError('Could not copy the access code.', error),
-    );
-  }
-
   protected async signIn(): Promise<void> {
     this.error.set('');
     this.notice.set('');
+    this.handlingInteractiveSignIn = true;
     try {
-      const credential = await signInWithPopup(auth, new GoogleAuthProvider());
-      if (!this.isAuthorizedAdmin(credential.user)) {
-        await signOut(auth);
-        this.error.set(`Sign in with the verified administrator account ${ADMIN_EMAIL}.`);
-        return;
-      }
+      const credential = await signInWithPopup(firebaseAuth, new GoogleAuthProvider());
       this.user.set(credential.user);
-      if (this.loadedForUid !== credential.user.uid) {
-        this.loadedForUid = credential.user.uid;
-        await this.loadApartments();
-      }
+      this.loadedForUid = credential.user.uid;
+      await this.loadMyApartments(credential.user.uid, true);
     } catch (error) {
       this.showError('Google sign-in failed.', error);
+    } finally {
+      this.handlingInteractiveSignIn = false;
     }
   }
 
   protected async signOut(): Promise<void> {
     try {
-      await signOut(auth);
+      await signOut(firebaseAuth);
       this.loadedForUid = null;
       this.user.set(null);
       this.apartments.set([]);
-      this.editorTokens.set(new Map());
-      this.visibleCodes.set(new Set());
     } catch (error) {
       this.showError('Could not sign out.', error);
     }
   }
 
-  private isAuthorizedAdmin(user: User | null): user is User {
-    return Boolean(user && user.email?.toLowerCase() === ADMIN_EMAIL && user.emailVerified);
-  }
-
-  private async loadApartments(): Promise<void> {
+  private async loadMyApartments(uid: string, redirectAfterSignIn: boolean): Promise<void> {
     this.loading.set(true);
     this.error.set('');
     try {
-      const apartments = await this.data.listApartments();
-      const editorTokens = await this.data.listEditorTokens(apartments);
+      const apartments = await this.data.listApartmentsByAdmin(uid);
       this.apartments.set(apartments);
-      this.editorTokens.set(editorTokens);
-      this.visibleCodes.set(new Set());
+
+      if (redirectAfterSignIn && !this.permissions.isSuperAdmin(uid)) {
+        if (apartments.length === 0) {
+          await this.router.navigate(['/admin/apartments/new']);
+        } else if (apartments.length === 1) {
+          await this.router.navigate(['/', apartments[0].id]);
+        }
+      }
     } catch (error) {
       this.loadedForUid = null;
-      this.showError('Could not load apartments and access codes.', error);
+      this.showError('Could not load your apartments.', error);
     } finally {
       this.loading.set(false);
     }

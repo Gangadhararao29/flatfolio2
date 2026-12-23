@@ -1,85 +1,558 @@
 rules_version = '2';
 
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection: apartments/{apartmentId}
+// Document ID: apartmentId (matches uniqueId)
+// Fields:
+//   - uniqueId: string (required, immutable, must equal apartmentId)
+//   - name: string (required, 1..160 chars)
+//   - location: string (required, 0..240 chars)
+//   - startMonth: string (optional, 0..7 chars, e.g. 'YYYY-MM' or '')
+//   - houses: list (required, max 500 items)
+//   - groups: list (required, max 50 items)
+//   - categories: list (required, max 100 items)
+//   - adminUid: string (required, 1..128 chars, owner Firebase Auth UID)
+//   - adminEmail: string (required, 0..254 chars)
+//   - adminName: string (required, 0..160 chars)
+//   - status: string (required, enum: 'active' | 'suspended' | 'archived')
+//   - createdAt: timestamp | null (optional, immutable on non-super-admin update)
+//   - updatedAt: timestamp | null (optional)
+//   - editorTokenVersion: int >= 0 (optional, deprecated legacy field)
+//
+// Collection: apartments/{apartmentId}/months/{monthId}
+// Document ID: monthId (matches month field)
+// Fields:
+//   - month: string (required, immutable relative to doc ID, 1..16 chars)
+//   - comment: string (optional, 0..2000 chars)
+//   - entries: map (optional)
+//   - totalsCents: map (optional)
+//   - usage: map (optional)
+//   - meterReadings: map (optional)
+//   - itemizedRates: map (optional)
+//   - paid: map (optional)
+//   - customColumns: list (optional, max 100 items)
+//   - proofId: string (optional, deprecated legacy field, 0..256 chars)
+//   - proofNonce: string (optional, deprecated legacy field, 0..256 chars)
+//
+// Collection: apartments/{apartmentId}/fund/{yearId}
+// Document ID: yearId (e.g. '2026')
+// Fields:
+//   - id: string (optional, 0..32 chars)
+//   - year: int (required, immutable, 1970..2200)
+//   - totalAmountPaise: int (required, >= 0)
+//   - createdAt: timestamp | null (optional, immutable)
+//   - updatedAt: timestamp | null (optional)
+//
+// Collection: apartments/{apartmentId}/fund/{yearId}/charges/{chargeId}
+// Document ID: chargeId
+// Fields:
+//   - id: string (optional, 0..128 chars)
+//   - date: timestamp | null (optional)
+//   - summary: string (required, 1..500 chars)
+//   - amountPaise: int (required, >= 0)
+//   - createdAt: timestamp | null (optional, immutable)
+//   - updatedAt: timestamp | null (optional)
+//
+// Collection: apartments/{apartmentId}/ownershipRequests/{requestId}
+// Document ID: requestId
+// Fields:
+//   - id: string (optional, 0..128 chars)
+//   - requesterUid: string (required, immutable, 1..128 chars)
+//   - requesterEmail: string (required, immutable, 0..254 chars)
+//   - requesterName: string (required, immutable, 0..160 chars)
+//   - status: string (required, enum: 'pending' | 'approved' | 'rejected' | 'cancelled')
+//   - createdAt: timestamp | null (required, immutable)
+//   - reviewedAt: timestamp | null (optional)
+//   - reviewedByUid: string (optional, 0..128 chars)
+//   - reviewedByEmail: string (optional, 0..254 chars)
+//
+// Collection: apartments/{apartmentId}/auditLogs/{logId}
+// Document ID: logId (append-only)
+// Fields:
+//   - id: string (optional, 0..128 chars)
+//   - actorUid: string (required, 1..128 chars, must equal request.auth.uid)
+//   - actorEmail: string (required, 0..254 chars)
+//   - actorRole: string (required, enum: 'apartment-admin' | 'super-admin')
+//   - action: string (required, 1..100 chars)
+//   - entityType: string (required, 1..64 chars)
+//   - entityId: string (required, 1..128 chars)
+//   - timestamp: timestamp | null (required)
+//   - description: string (optional, 0..1000 chars)
+//   - changes: map (optional)
+//
+// Obsolete Collections (locked down):
+//   - apartmentEditorTokens/{token}
+//   - editorWriteProofs/{proofId}
+//
+// ===============================================================
+
 service cloud.firestore {
   match /databases/{database}/documents {
-    function isAdmin() {
-      return request.auth != null
-        && request.auth.token.email == 'gangadhararao29@gmail.com'
-        && request.auth.token.email_verified == true;
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isSignedIn() {
+      return request.auth != null;
     }
 
-    function validEditorToken(apartmentId, token) {
-      let apartmentPath = /databases/$(database)/documents/apartments/$(apartmentId);
-      let tokenPath = /databases/$(database)/documents/apartmentEditorTokens/$(token);
-      return token is string
-        && exists(apartmentPath)
-        && exists(tokenPath)
-        && get(tokenPath).data.apartmentId == apartmentId
-        && get(tokenPath).data.version == get(apartmentPath).data.editorTokenVersion;
+    // Trusted Super Admin UID allowlist
+    function isSuperAdmin() {
+      return request.auth != null && request.auth.uid in [
+        'gHty9jDCjJW6sKJe1qz7QDalWwf1'
+      ];
     }
 
-    function hasEditorProof(apartmentId, monthId) {
-      return request.resource.data.keys().hasAll(['proofId', 'proofNonce'])
-        && request.resource.data.proofId is string
-        && request.resource.data.proofNonce is string
-        && existsAfter(
-          /databases/$(database)/documents/editorWriteProofs/$(request.resource.data.proofId)
-        )
-        && getAfter(
-          /databases/$(database)/documents/editorWriteProofs/$(request.resource.data.proofId)
-        ).data.apartmentId == apartmentId
-        && getAfter(
-          /databases/$(database)/documents/editorWriteProofs/$(request.resource.data.proofId)
-        ).data.monthId == monthId
-        && getAfter(
-          /databases/$(database)/documents/editorWriteProofs/$(request.resource.data.proofId)
-        ).data.nonce == request.resource.data.proofNonce
+    function apartmentDoc(apartmentId) {
+      return get(/databases/$(database)/documents/apartments/$(apartmentId));
+    }
+
+    function apartmentExists(apartmentId) {
+      return exists(/databases/$(database)/documents/apartments/$(apartmentId));
+    }
+
+    function apartmentExistsAfter(apartmentId) {
+      return existsAfter(/databases/$(database)/documents/apartments/$(apartmentId));
+    }
+
+    function apartmentDocAfter(apartmentId) {
+      return getAfter(/databases/$(database)/documents/apartments/$(apartmentId));
+    }
+
+    function isApartmentAdminData(data) {
+      return isSignedIn() && data.adminUid == request.auth.uid;
+    }
+
+    function isApartmentAdmin(apartmentId) {
+      return apartmentExists(apartmentId)
+        && isApartmentAdminData(apartmentDoc(apartmentId).data);
+    }
+
+    function isApartmentAdminAfter(apartmentId) {
+      return isSignedIn()
+        && apartmentExistsAfter(apartmentId)
+        && apartmentDocAfter(apartmentId).data.adminUid == request.auth.uid;
+    }
+
+    function isActiveApartment(apartmentId) {
+      return apartmentExists(apartmentId)
+        && apartmentDoc(apartmentId).data.status == 'active';
+    }
+
+    function isActiveApartmentAfter(apartmentId) {
+      return apartmentExistsAfter(apartmentId)
+        && apartmentDocAfter(apartmentId).data.status == 'active';
+    }
+
+    function canManageActiveApartment(apartmentId) {
+      return isSuperAdmin()
+        || (isApartmentAdmin(apartmentId) && isActiveApartment(apartmentId));
+    }
+
+    function canReadPrivateApartmentData(apartmentId) {
+      return isSuperAdmin() || isApartmentAdmin(apartmentId);
+    }
+
+    function isOptionalTimestamp(data, field) {
+      return !(field in data) || data[field] == null || data[field] is timestamp;
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data)
+        || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptionalMap(data, field) {
+      return !(field in data) || data[field] is map;
+    }
+
+    // ===============================================================
+    // Domain Validators (invoked on both create and update)
+    // ===============================================================
+
+    function isValidApartment(data, apartmentId) {
+      return data.keys().hasOnly([
+          'uniqueId',
+          'name',
+          'location',
+          'startMonth',
+          'houses',
+          'groups',
+          'categories',
+          'adminUid',
+          'adminEmail',
+          'adminName',
+          'status',
+          'createdAt',
+          'updatedAt',
+          'editorTokenVersion'
+        ])
+        && data.uniqueId is string
+        && data.uniqueId == apartmentId
+        && data.name is string
+        && data.name.size() > 0
+        && data.name.size() <= 160
+        && data.location is string
+        && data.location.size() <= 240
+        && isOptionalString(data, 'startMonth', 7)
+        && data.houses is list
+        && data.houses.size() <= 500
+        && data.groups is list
+        && data.groups.size() <= 50
+        && data.categories is list
+        && data.categories.size() <= 100
+        && data.adminUid is string
+        && data.adminUid.size() > 0
+        && data.adminUid.size() <= 128
+        && data.adminEmail is string
+        && data.adminEmail.size() <= 254
+        && data.adminName is string
+        && data.adminName.size() <= 160
+        && data.status in ['active', 'suspended', 'archived']
+        && isOptionalTimestamp(data, 'createdAt')
+        && isOptionalTimestamp(data, 'updatedAt')
         && (
-          !exists(
-            /databases/$(database)/documents/editorWriteProofs/$(request.resource.data.proofId)
-          )
-          || get(
-            /databases/$(database)/documents/editorWriteProofs/$(request.resource.data.proofId)
-          ).data.nonce != request.resource.data.proofNonce
+          !('editorTokenVersion' in data)
+          || (data.editorTokenVersion is int && data.editorTokenVersion >= 0)
         );
     }
 
-    match /apartments/{apartmentId} {
-      allow get, list: if true;
-      allow create, update, delete: if isAdmin();
+    function isValidMonthlyBill(data, monthId) {
+      return data.keys().hasOnly([
+          'month',
+          'comment',
+          'entries',
+          'totalsCents',
+          'usage',
+          'meterReadings',
+          'itemizedRates',
+          'paid',
+          'customColumns',
+          'proofId',
+          'proofNonce'
+        ])
+        && data.month is string
+        && data.month == monthId
+        && data.month.size() <= 16
+        && isOptionalString(data, 'comment', 2000)
+        && isOptionalMap(data, 'entries')
+        && isOptionalMap(data, 'totalsCents')
+        && isOptionalMap(data, 'usage')
+        && isOptionalMap(data, 'meterReadings')
+        && isOptionalMap(data, 'itemizedRates')
+        && isOptionalMap(data, 'paid')
+        && (
+          !('customColumns' in data)
+          || (data.customColumns is list && data.customColumns.size() <= 100)
+        )
+        && isOptionalString(data, 'proofId', 256)
+        && isOptionalString(data, 'proofNonce', 256);
+    }
 
+    function isValidFundYear(data) {
+      return data.keys().hasOnly([
+          'id',
+          'year',
+          'totalAmountPaise',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isOptionalString(data, 'id', 32)
+        && data.year is int
+        && data.year >= 1970
+        && data.year <= 2200
+        && data.totalAmountPaise is int
+        && data.totalAmountPaise >= 0
+        && isOptionalTimestamp(data, 'createdAt')
+        && isOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidFundCharge(data) {
+      return data.keys().hasOnly([
+          'id',
+          'date',
+          'summary',
+          'amountPaise',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isOptionalString(data, 'id', 128)
+        && isOptionalTimestamp(data, 'date')
+        && data.summary is string
+        && data.summary.size() > 0
+        && data.summary.size() <= 500
+        && data.amountPaise is int
+        && data.amountPaise >= 0
+        && isOptionalTimestamp(data, 'createdAt')
+        && isOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidOwnershipRequest(data) {
+      return data.keys().hasOnly([
+          'id',
+          'requesterUid',
+          'requesterEmail',
+          'requesterName',
+          'status',
+          'createdAt',
+          'reviewedAt',
+          'reviewedByUid',
+          'reviewedByEmail'
+        ])
+        && data.keys().hasAll([
+          'requesterUid',
+          'requesterEmail',
+          'requesterName',
+          'status',
+          'createdAt'
+        ])
+        && isOptionalString(data, 'id', 128)
+        && data.requesterUid is string
+        && data.requesterUid.size() > 0
+        && data.requesterUid.size() <= 128
+        && data.requesterEmail is string
+        && data.requesterEmail.size() <= 254
+        && data.requesterName is string
+        && data.requesterName.size() <= 160
+        && data.status in ['pending', 'approved', 'rejected', 'cancelled']
+        && (data.createdAt == null || data.createdAt is timestamp)
+        && isOptionalTimestamp(data, 'reviewedAt')
+        && isOptionalString(data, 'reviewedByUid', 128)
+        && isOptionalString(data, 'reviewedByEmail', 254);
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasOnly([
+          'id',
+          'actorUid',
+          'actorEmail',
+          'actorRole',
+          'action',
+          'entityType',
+          'entityId',
+          'timestamp',
+          'description',
+          'changes'
+        ])
+        && data.keys().hasAll([
+          'actorUid',
+          'actorEmail',
+          'actorRole',
+          'action',
+          'entityType',
+          'entityId',
+          'timestamp'
+        ])
+        && isOptionalString(data, 'id', 128)
+        && data.actorUid is string
+        && data.actorUid.size() > 0
+        && data.actorUid.size() <= 128
+        && data.actorEmail is string
+        && data.actorEmail.size() <= 254
+        && data.actorRole in ['apartment-admin', 'super-admin']
+        && data.action is string
+        && data.action.size() > 0
+        && data.action.size() <= 100
+        && data.entityType is string
+        && data.entityType.size() > 0
+        && data.entityType.size() <= 64
+        && data.entityId is string
+        && data.entityId.size() > 0
+        && data.entityId.size() <= 128
+        && (data.timestamp == null || data.timestamp is timestamp)
+        && isOptionalString(data, 'description', 1000)
+        && isOptionalMap(data, 'changes');
+    }
+
+    // ===============================================================
+    // Apartments & Subcollections
+    // ===============================================================
+
+    match /apartments/{apartmentId} {
+      // Public viewing of apartment directory & settings is preserved
+      allow get, list: if true;
+
+      allow create: if isSignedIn()
+        && isValidApartment(request.resource.data, apartmentId)
+        && (
+          isSuperAdmin()
+          || (
+            request.resource.data.adminUid == request.auth.uid
+            && request.resource.data.status == 'active'
+          )
+        );
+
+      allow update: if isValidApartment(request.resource.data, apartmentId)
+        && (
+          // Super Admin can update any field (including status and ownership)
+          isSuperAdmin()
+          // Active apartment admin updating settings only
+          || (
+            isApartmentAdminData(resource.data)
+            && resource.data.status == 'active'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'name',
+              'location',
+              'startMonth',
+              'houses',
+              'groups',
+              'categories',
+              'updatedAt'
+            ])
+          )
+          // Active apartment admin transferring ownership to another user
+          || (
+            isApartmentAdminData(resource.data)
+            && resource.data.status == 'active'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'adminUid',
+              'adminEmail',
+              'adminName',
+              'updatedAt'
+            ])
+            && request.resource.data.adminUid != resource.data.adminUid
+          )
+        );
+
+      allow delete: if isSuperAdmin()
+        || (isApartmentAdminData(resource.data) && resource.data.status == 'active');
+
+      // -------------------------------------------------------------
+      // Monthly Bills
+      // -------------------------------------------------------------
       match /months/{monthId} {
         allow get, list: if true;
-        allow create, update: if isAdmin() || hasEditorProof(apartmentId, monthId);
-        allow delete: if isAdmin();
+        allow create, update: if canManageActiveApartment(apartmentId)
+          && isValidMonthlyBill(request.resource.data, monthId);
+        allow delete: if canManageActiveApartment(apartmentId);
+      }
+
+      // -------------------------------------------------------------
+      // Apartment Fund Years & Charges
+      // -------------------------------------------------------------
+      match /fund/{yearId} {
+        allow get, list: if true;
+        allow create: if canManageActiveApartment(apartmentId)
+          && isValidFundYear(request.resource.data);
+        allow update: if canManageActiveApartment(apartmentId)
+          && isValidFundYear(request.resource.data)
+          && request.resource.data.year == resource.data.year
+          && (
+            !('createdAt' in resource.data)
+            || request.resource.data.createdAt == resource.data.createdAt
+          );
+        allow delete: if canManageActiveApartment(apartmentId);
+
+        match /charges/{chargeId} {
+          allow get, list: if true;
+          allow create: if canManageActiveApartment(apartmentId)
+            && isValidFundCharge(request.resource.data);
+          allow update: if canManageActiveApartment(apartmentId)
+            && isValidFundCharge(request.resource.data)
+            && (
+              !('createdAt' in resource.data)
+              || request.resource.data.createdAt == resource.data.createdAt
+            );
+          allow delete: if canManageActiveApartment(apartmentId);
+        }
+      }
+
+      // -------------------------------------------------------------
+      // Ownership Transfer Requests
+      // -------------------------------------------------------------
+      match /ownershipRequests/{requestId} {
+        allow get, list: if isSuperAdmin()
+          || isApartmentAdmin(apartmentId)
+          || (isSignedIn() && resource.data.requesterUid == request.auth.uid);
+
+        allow create: if isSignedIn()
+          && isActiveApartment(apartmentId)
+          && !isApartmentAdmin(apartmentId)
+          && isValidOwnershipRequest(request.resource.data)
+          && request.resource.data.requesterUid == request.auth.uid
+          && request.resource.data.status == 'pending'
+          && !('reviewedAt' in request.resource.data)
+          && !('reviewedByUid' in request.resource.data)
+          && !('reviewedByEmail' in request.resource.data);
+
+        allow update: if isValidOwnershipRequest(request.resource.data)
+          && (
+            // Cancel by requester
+            (
+              isSignedIn()
+              && resource.data.requesterUid == request.auth.uid
+              && resource.data.status == 'pending'
+              && request.resource.data.status == 'cancelled'
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                'status',
+                'reviewedAt'
+              ])
+            )
+            // Approve or reject by current active apartment admin (not requester) or Super Admin
+            || (
+              (isSuperAdmin() || (isApartmentAdmin(apartmentId) && isActiveApartment(apartmentId)))
+              && resource.data.status == 'pending'
+              && request.resource.data.status in ['approved', 'rejected']
+              && request.resource.data.requesterUid == resource.data.requesterUid
+              && request.resource.data.requesterEmail == resource.data.requesterEmail
+              && request.resource.data.requesterName == resource.data.requesterName
+              && request.resource.data.createdAt == resource.data.createdAt
+              && request.resource.data.reviewedByUid == request.auth.uid
+              && (isSuperAdmin() || resource.data.requesterUid != request.auth.uid)
+            )
+          );
+
+        allow delete: if isSuperAdmin();
+      }
+
+      // -------------------------------------------------------------
+      // Audit Logs (Append-only)
+      // -------------------------------------------------------------
+      match /auditLogs/{logId} {
+        allow get, list: if canReadPrivateApartmentData(apartmentId);
+
+        allow create: if isSignedIn()
+          && isValidAuditLog(request.resource.data)
+          && request.resource.data.actorUid == request.auth.uid
+          && (
+            (isSuperAdmin() && request.resource.data.actorRole == 'super-admin')
+            || (
+              request.resource.data.actorRole == 'apartment-admin'
+              && (
+                (isApartmentAdmin(apartmentId) && isActiveApartment(apartmentId))
+                || (
+                  !apartmentExists(apartmentId)
+                  && isApartmentAdminAfter(apartmentId)
+                  && isActiveApartmentAfter(apartmentId)
+                  && request.resource.data.action == 'apartment_created'
+                )
+              )
+            )
+          );
+
+        allow update, delete: if false;
       }
     }
 
+    // ===============================================================
+    // Obsolete Token Collections (Locked Down)
+    // ===============================================================
     match /apartmentEditorTokens/{token} {
-      allow get, list: if isAdmin();
-      allow create, update, delete: if isAdmin();
+      allow read, write: if false;
     }
 
     match /editorWriteProofs/{proofId} {
-      allow read: if false;
-      allow create: if request.resource.data.keys().hasOnly([
-          'apartmentId', 'monthId', 'token', 'nonce'
-        ])
-        && request.resource.data.nonce is string
-        && validEditorToken(
-          request.resource.data.apartmentId,
-          request.resource.data.token
-        );
-      allow update: if request.resource.data.keys().hasOnly([
-          'apartmentId', 'monthId', 'token', 'nonce'
-        ])
-        && request.resource.data.nonce is string
-        && request.resource.data.nonce != resource.data.nonce
-        && validEditorToken(
-          request.resource.data.apartmentId,
-          request.resource.data.token
-        );
-      allow delete: if false;
+      allow read, write: if false;
+    }
+
+    // ===============================================================
+    // Default Deny
+    // ===============================================================
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }

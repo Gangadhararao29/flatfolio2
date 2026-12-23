@@ -1,4 +1,7 @@
 import { initializeApp } from 'firebase/app';
+import { connectAuthEmulator, getAuth } from 'firebase/auth';
+import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore';
+import { environment } from '../../environments/environment';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyDV8mXim2kJex5C9ilorx_XUriWdbAvR2w',
@@ -11,8 +14,34 @@ const firebaseConfig = {
 };
 
 export const firebaseApp = initializeApp(firebaseConfig);
+export const firebaseAuth = getAuth(firebaseApp);
+export const firestoreDb = getFirestore(firebaseApp);
+
+let emulatorsConnected = false;
+
+export function connectFirebaseEmulators(): void {
+  if (emulatorsConnected || environment.production || !environment.useEmulators) {
+    return;
+  }
+  emulatorsConnected = true;
+  connectAuthEmulator(
+    firebaseAuth,
+    `http://${environment.emulatorHost}:${environment.authEmulatorPort}`,
+    { disableWarnings: true },
+  );
+  connectFirestoreEmulator(
+    firestoreDb,
+    environment.emulatorHost,
+    environment.firestoreEmulatorPort,
+  );
+}
+
+connectFirebaseEmulators();
 
 export async function initializeAnalytics(): Promise<void> {
+  if (!environment.production) {
+    return;
+  }
   const analyticsSdk = await import('firebase/analytics');
   if (await analyticsSdk.isSupported()) {
     analyticsSdk.getAnalytics(firebaseApp);

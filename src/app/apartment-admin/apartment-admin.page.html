@@ -36,42 +36,16 @@
             <p class="page-eyebrow">APARTMENT SETUP</p>
             <h1>Add an apartment</h1>
             <p class="page-description">
-              Add building details and flats; billing setup opens next.
+              Add building details and flats; you will be assigned as the apartment administrator.
             </p>
           </div>
         </section>
       } @else if (apartment(); as currentApartment) {
-        @if (createdToken(); as freshToken) {
-          <section class="onboarding-banner mb-3" aria-label="New access code ready">
-            <div class="onboarding-copy">
-              <p class="page-eyebrow mb-1">
-                <i class="bi bi-check-circle-fill" aria-hidden="true"></i> READY TO SHARE
-              </p>
-              <h2 class="h5 mb-1">{{ currentApartment.name }} access credentials</h2>
-              <p class="small fg-secondary mb-2">
-                Share the resident link with owners; keep the editor code private.
-              </p>
-              <code class="onboarding-token">{{ freshToken }}</code>
-            </div>
-            <div class="d-flex flex-wrap gap-2">
-              <button
-                class="btn btn-solid theme-primary btn-sm"
-                type="button"
-                (click)="copyCreatedToken()"
-              >
-                <i class="bi bi-copy" aria-hidden="true"></i>
-                Copy editor code
-              </button>
-
-              <button
-                class="btn btn-outline theme-secondary btn-sm"
-                type="button"
-                (click)="createdToken.set('')"
-              >
-                Dismiss
-              </button>
-            </div>
-          </section>
+        @if (isSuperAdminMode()) {
+          <div class="alert alert-info d-flex align-items-center gap-2 mb-3" role="status">
+            <i class="bi bi-shield-fill-check" aria-hidden="true"></i>
+            <span>Super Admin editing mode — managing <strong>{{ currentApartment.name }}</strong></span>
+          </div>
         }
       }
 
@@ -106,15 +80,13 @@
                 </p>
               </div>
               <div class="d-flex flex-wrap gap-2">
-                <button
-                  class="btn btn-outline theme-danger btn-sm"
-                  type="button"
-                  (click)="requestRotateToken()"
-                  [disabled]="saving()"
+                <a
+                  class="btn btn-outline theme-secondary btn-sm"
+                  [routerLink]="['/apartment', currentApartment.id, 'fund']"
                 >
-                  <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
-                  Rotate access code
-                </button>
+                  <i class="bi bi-piggy-bank" aria-hidden="true"></i>
+                  Apartment Fund
+                </a>
                 <a
                   class="btn btn-outline theme-secondary btn-sm"
                   [routerLink]="['/', currentApartment.id]"
@@ -523,13 +495,107 @@
           </div>
         </section>
 
+        <section class="card editor-card mb-3" aria-labelledby="ownership-heading">
+          <div class="card-body">
+            <h2 id="ownership-heading" class="section-heading-row">
+              <span class="section-icon"><i class="bi bi-person-check" aria-hidden="true"></i></span>
+              <span>Ownership &amp; transfer requests</span>
+            </h2>
+            <p class="small fg-secondary mb-3 owner-summary">
+              Current admin:
+              <strong>{{ currentApartment.adminName || currentApartment.adminEmail || currentApartment.adminUid || 'Unassigned' }}</strong>
+              @if (currentApartment.adminEmail) {
+                <span class="owner-email">({{ currentApartment.adminEmail }})</span>
+              }
+            </p>
+            @if (pendingOwnershipRequests().length === 0) {
+              <p class="small fg-secondary mb-0">No pending ownership transfer requests.</p>
+            } @else {
+              <div class="request-list">
+                @for (req of pendingOwnershipRequests(); track req.id) {
+                  <article class="request-card">
+                    <div class="request-info">
+                      <strong class="request-name">{{ req.requesterName }}</strong>
+                      <span class="request-email">{{ req.requesterEmail }}</span>
+                      <span class="request-time">
+                        <i class="bi bi-clock" aria-hidden="true"></i>
+                        Requested {{ formatTimestamp(req.createdAt) }}
+                      </span>
+                    </div>
+                    <div class="request-actions">
+                      <button
+                        class="btn btn-solid theme-primary btn-sm"
+                        type="button"
+                        (click)="requestApproveOwnership(req)"
+                        [disabled]="saving()"
+                      >
+                        Approve transfer
+                      </button>
+                      <button
+                        class="btn btn-outline theme-danger btn-sm"
+                        type="button"
+                        (click)="requestRejectOwnership(req)"
+                        [disabled]="saving()"
+                      >
+                        Reject
+                      </button>
+                    </div>
+                  </article>
+                }
+              </div>
+            }
+          </div>
+        </section>
+
+        <section class="card editor-card mb-3" aria-labelledby="audit-heading">
+          <div class="card-body">
+            <h2 id="audit-heading" class="section-heading-row">
+              <span class="section-icon"><i class="bi bi-clock-history" aria-hidden="true"></i></span>
+              <span>Audit history</span>
+            </h2>
+            <p class="small fg-secondary mb-3">
+              Administrative and financial changes recorded for this apartment.
+              Note: without a backend server, client-generated audit records are not fully tamper-proof.
+            </p>
+            @if (auditLogs().length === 0) {
+              <p class="small fg-secondary mb-0">No audit entries yet.</p>
+            } @else {
+              <ul class="audit-list list-unstyled mb-0">
+                @for (log of auditLogs(); track log.id) {
+                  <li class="audit-item">
+                    <div class="audit-main">
+                      <span class="audit-action">{{ log.description || log.action }}</span>
+                      <span
+                        class="audit-role-badge"
+                        [class.super]="log.actorRole === 'super-admin'"
+                      >
+                        {{ log.actorRole }}
+                      </span>
+                    </div>
+                    <div class="audit-meta">
+                      <span class="audit-actor">
+                        <i class="bi bi-person" aria-hidden="true"></i>
+                        {{ log.actorEmail || log.actorUid }}
+                      </span>
+                      <span class="audit-time">
+                        <i class="bi bi-clock" aria-hidden="true"></i>
+                        {{ formatTimestamp(log.timestamp) }}
+                      </span>
+                    </div>
+                  </li>
+                }
+              </ul>
+            }
+          </div>
+        </section>
+
         <section class="card editor-card danger-zone-card">
           <div class="card-body danger-zone-layout">
             <div class="danger-zone-copy">
               <p class="page-eyebrow text-danger mb-1">DANGER ZONE</p>
               <h2 class="h6 mb-1">Delete this apartment</h2>
               <p class="small fg-secondary mb-0">
-                Deletes {{ currentApartment.name }}, all saved bills, and editor codes.
+                Deletes {{ currentApartment.name }} and all saved bills.
               </p>
             </div>
             <button

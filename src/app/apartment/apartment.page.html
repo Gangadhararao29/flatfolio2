@@ -1,7 +1,15 @@
 <div class="apartment-page">
   <div class="container apartment-container">
     <app-site-header [compact]="true">
-      @if (apartment()) {
+      @if (apartment(); as headerApt) {
+        <a
+          class="header-icon-btn no-print"
+          [routerLink]="['/apartment', headerApt.id, 'fund']"
+          aria-label="Apartment Fund"
+          title="Apartment Fund"
+        >
+          <i class="bi bi-piggy-bank" aria-hidden="true"></i>
+        </a>
         <button
           class="header-icon-btn no-print"
           type="button"
@@ -12,14 +20,26 @@
           <i class="bi bi-copy" aria-hidden="true"></i>
         </button>
       }
-      <a
-        class="header-icon-btn header-icon-btn-accent no-print"
-        routerLink="/admin"
-        aria-label="Admin"
-        title="Admin"
-      >
-        <i class="bi bi-shield-check" aria-hidden="true"></i>
-      </a>
+      @if (!currentUser()) {
+        <button
+          class="header-icon-btn header-icon-btn-accent no-print"
+          type="button"
+          (click)="signInFromApartment()"
+          aria-label="Sign in"
+          title="Sign in"
+        >
+          <i class="bi bi-person-circle" aria-hidden="true"></i>
+        </button>
+      } @else {
+        <a
+          class="header-icon-btn header-icon-btn-accent no-print"
+          routerLink="/admin"
+          aria-label="Admin"
+          title="Admin"
+        >
+          <i class="bi bi-shield-check" aria-hidden="true"></i>
+        </a>
+      }
     </app-site-header>
 
     @if (error()) {
@@ -39,6 +59,71 @@
       />
     }
 
+    @if (showNonAdminModal() && apartment(); as modalApt) {
+      <div
+        class="modal d-block no-print"
+        tabindex="-1"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="non-admin-modal-title"
+        style="background: rgba(15, 23, 42, 0.45)"
+      >
+        <div class="modal-dialog modal-dialog-centered">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h2 id="non-admin-modal-title" class="modal-title h5">You are not the administrator</h2>
+              <button
+                type="button"
+                class="btn-close"
+                aria-label="Close"
+                (click)="showNonAdminModal.set(false)"
+              ></button>
+            </div>
+            <div class="modal-body">
+              <p class="mb-3">
+                You can view <strong>{{ modalApt.name }}</strong> publicly, but you cannot modify its
+                monthly bills, settings, or Apartment Fund.
+              </p>
+              @if (myPendingRequest()) {
+                <p class="alert alert-info py-2 px-3 small mb-0">
+                  Your ownership transfer request is currently pending review.
+                </p>
+              }
+            </div>
+            <div class="modal-footer d-grid d-sm-flex flex-sm-wrap justify-content-sm-start gap-2">
+              @if (!myPendingRequest() && modalApt.status === 'active') {
+                <button
+                  type="button"
+                  class="btn btn-solid theme-primary btn-sm"
+                  (click)="submitOwnershipRequest()"
+                  [disabled]="requestingOwnership()"
+                >
+                  {{ requestingOwnership() ? 'Sending…' : 'Request ownership transfer' }}
+                </button>
+              }
+              <a class="btn btn-outline theme-secondary btn-sm" [href]="supportMailto()">
+                Contact support
+              </a>
+              <a
+                class="btn btn-outline theme-secondary btn-sm"
+                routerLink="/admin"
+                (click)="showNonAdminModal.set(false)"
+              >
+                Manage or create another apartment
+              </a>
+              <button
+                type="button"
+                class="btn btn-outline theme-secondary btn-sm ms-sm-auto"
+                (click)="showNonAdminModal.set(false)"
+              >
+                Dismiss
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    }
+
     @if (loading()) {
       <div class="d-grid gap-3 mt-3" role="status" aria-label="Loading apartment">
         <div class="card surface-card p-3">
@@ -56,6 +141,18 @@
         </div>
       </div>
     } @else if (apartment(); as apartment) {
+      @if (isSuperAdminMode()) {
+        <div class="alert alert-info d-flex align-items-center gap-2 mt-2 mb-0 no-print" role="status">
+          <i class="bi bi-shield-fill-check" aria-hidden="true"></i>
+          <span>Super Admin editing mode — managing <strong>{{ apartment.name }}</strong></span>
+        </div>
+      }
+      @if (apartment.status !== 'active') {
+        <div class="alert alert-warning d-flex align-items-center gap-2 mt-2 mb-0 no-print" role="status">
+          <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+          <span>This apartment is <strong>{{ apartment.status }}</strong>. Public view remains available.</span>
+        </div>
+      }
       <section class="card surface-card apartment-hero">
         <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-3">
           <div class="d-flex align-items-center gap-3 min-w-0">
@@ -290,120 +387,47 @@
           }
 
           <div class="monthly-actions">
-            <button
-              class="btn btn-solid theme-primary"
-              type="button"
-              (click)="showEditor(selectedMonth())"
-              [disabled]="saving() || !canEditSelectedMonth()"
-              [attr.aria-label]="
-                (isNewBillSelected() ? 'Prepare bill' : 'Edit bill') +
-                ' for ' +
-                monthLabel(selectedMonth())
-              "
-            >
-              <i
-                class="bi"
-                [class.bi-calendar-plus]="isNewBillSelected()"
-                [class.bi-pencil-square]="!isNewBillSelected()"
-                aria-hidden="true"
-              ></i>
-              <span>{{ isNewBillSelected() ? 'Prepare bill' : 'Edit bill' }}</span>
-            </button>
-            @if (billToPrepareMonth() !== selectedMonth() && !billToPrepareHasBill()) {
+            @if (isAppAdmin()) {
               <button
-                class="btn btn-outline theme-secondary"
+                class="btn btn-solid theme-primary"
                 type="button"
-                (click)="prepareNextBill()"
-                [disabled]="saving()"
+                (click)="showEditor(selectedMonth())"
+                [disabled]="saving() || !canEditSelectedMonth()"
+                [attr.aria-label]="
+                  (isNewBillSelected() ? 'Prepare bill' : 'Edit bill') +
+                  ' for ' +
+                  monthLabel(selectedMonth())
+                "
               >
-                <i class="bi bi-calendar-plus" aria-hidden="true"></i>
-                <span>Prepare {{ monthLabel(billToPrepareMonth()) }}</span>
+                <i
+                  class="bi"
+                  [class.bi-calendar-plus]="isNewBillSelected()"
+                  [class.bi-pencil-square]="!isNewBillSelected()"
+                  aria-hidden="true"
+                ></i>
+                <span>{{ isNewBillSelected() ? 'Prepare bill' : 'Edit bill' }}</span>
               </button>
+              @if (billToPrepareMonth() !== selectedMonth() && !billToPrepareHasBill()) {
+                <button
+                  class="btn btn-outline theme-secondary"
+                  type="button"
+                  (click)="prepareNextBill()"
+                  [disabled]="saving()"
+                >
+                  <i class="bi bi-calendar-plus" aria-hidden="true"></i>
+                  <span>Prepare {{ monthLabel(billToPrepareMonth()) }}</span>
+                </button>
+              }
             }
           </div>
         </div>
       </section>
 
-      @if (showingTokenForm()) {
-        <section class="card surface-card workspace-card unlock-card no-print">
-          <div class="card-body">
-            <h2 id="unlock-heading">
-              <i class="bi bi-key" aria-hidden="true"></i> Unlock monthly editing
-            </h2>
-            <p class="fg-secondary mb-2">
-              Enter the long editor token shared by the apartment admin. This token is checked by
-              Firestore rules when you save.
-            </p>
-            <form
-              class="row g-2 align-items-center"
-              (ngSubmit)="unlockEditor()"
-              aria-labelledby="unlock-heading"
-            >
-              <div class="col-12 md:col-8">
-                <label class="visually-hidden" for="editor-token">Editor token</label>
-                <div class="input-group token-input-group">
-                  <input
-                    id="editor-token"
-                    name="editorToken"
-                    class="form-control font-monospace"
-                    [type]="showEditorToken() ? 'text' : 'password'"
-                    autocomplete="off"
-                    autocorrect="off"
-                    autocapitalize="none"
-                    spellcheck="false"
-                    enterkeyhint="go"
-                    aria-describedby="token-visibility-hint"
-                    [(ngModel)]="editorToken"
-                    [ngModelOptions]="{ standalone: true }"
-                    placeholder="48-character editor token"
-                  />
-                  <button
-                    class="btn btn-outline theme-secondary token-visibility-btn"
-                    type="button"
-                    [attr.aria-pressed]="showEditorToken()"
-                    [attr.aria-label]="
-                      showEditorToken() ? 'Hide editor token' : 'Show editor token'
-                    "
-                    [attr.title]="showEditorToken() ? 'Hide editor token' : 'Show editor token'"
-                    (click)="toggleEditorTokenVisibility()"
-                  >
-                    <i
-                      class="bi"
-                      [class.bi-eye]="!showEditorToken()"
-                      [class.bi-eye-slash]="showEditorToken()"
-                      aria-hidden="true"
-                    ></i>
-                  </button>
-                </div>
-                <span id="token-visibility-hint" class="visually-hidden">
-                  Warning: revealing the editor token displays it on screen.
-                </span>
-              </div>
-              <div class="col-auto">
-                <button class="btn btn-solid theme-primary" type="submit" [disabled]="saving()">
-                  <i class="bi bi-unlock" aria-hidden="true"></i>
-                  {{ saving() ? 'Checking…' : 'Continue' }}
-                </button>
-              </div>
-              <div class="col-auto">
-                <button
-                  class="btn btn-outline theme-secondary"
-                  type="button"
-                  (click)="cancelEditing()"
-                >
-                  Cancel
-                </button>
-              </div>
-            </form>
-          </div>
-        </section>
-      }
-
       @if (editing()) {
         <app-bill-editor
           [apartment]="apartment"
           [monthLabel]="monthLabel(selectedMonth())"
-          [isAdminDirectEdit]="isAppAdmin() && !editorToken"
+          [isAdminDirectEdit]="true"
           [isNewBill]="isNewBillSelected()"
           [saving]="saving()"
           [expenseGroups]="expenseGroups"
@@ -472,13 +496,27 @@
             [groupAmountForHouseFn]="groupAmountForHouseFn"
             (toggleDetailsClicked)="toggleGroupDetails()"
           />
+
+          @if (isAppAdmin()) {
+            <div class="d-flex justify-content-end mt-2 no-print">
+              <button
+                class="btn btn-outline theme-danger btn-sm"
+                type="button"
+                (click)="requestDeleteSelectedBill(selectedBill)"
+                [disabled]="saving()"
+              >
+                <i class="bi bi-trash3" aria-hidden="true"></i>
+                <span>Delete {{ monthLabel(selectedBill.month) }} bill</span>
+              </button>
+            </div>
+          }
         } @else {
           <section class="card surface-card workspace-card empty-bill-card">
             <div class="card-body">
               <span class="empty-state-icon"><i class="bi bi-receipt" aria-hidden="true"></i></span>
               <h2>No bill for {{ monthLabel(selectedMonth()) }}</h2>
               <p class="fg-secondary mb-0">
-                An apartment editor can add the current or next month’s bill using the editor token.
+                The apartment administrator can prepare this month’s bill after signing in.
               </p>
             </div>
           </section>
