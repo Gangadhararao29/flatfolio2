@@ -539,3 +539,140 @@ test('Audit log immutability, Super Admin recursive delete, and legacy token loc
   assert.equal((await fsGet('apartmentEditorTokens/tok1', ADMIN_A_UID, ADMIN_A_EMAIL)).status, 403);
   assert.equal((await fsSet('editorWriteProofs/p1', { apartmentId: 'apt-a' }, ADMIN_A_UID, ADMIN_A_EMAIL)).status, 403);
 });
+
+test('Cancel ownership request atomically writes audit log', async () => {
+  assert.equal((await fsCommit([
+    updateWrite('apartments/apt-a/ownershipRequests/r-cancel', {
+      requesterUid: REQUESTER_UID,
+      requesterEmail: REQUESTER_EMAIL,
+      requesterName: 'Requester',
+      status: 'pending',
+      createdAt: new Date(),
+    }),
+    updateWrite('apartments/apt-a/auditLogs/r-cancel-submit', {
+      actorUid: REQUESTER_UID,
+      actorEmail: REQUESTER_EMAIL,
+      actorRole: 'user',
+      action: 'ownership_request_submitted',
+      entityType: 'ownershipRequest',
+      entityId: 'r-cancel',
+      timestamp: new Date(),
+    }),
+  ], REQUESTER_UID, REQUESTER_EMAIL)).status, 200);
+
+  // Other user cannot cancel or spoof cancel audit log
+  assert.equal((await fsCommit([
+    updateWrite('apartments/apt-a/ownershipRequests/r-cancel', {
+      status: 'cancelled',
+      reviewedAt: new Date(),
+    }, ['status', 'reviewedAt']),
+    updateWrite('apartments/apt-a/auditLogs/r-cancel-spoof', {
+      actorUid: OTHER_USER_UID,
+      actorEmail: OTHER_EMAIL,
+      actorRole: 'user',
+      action: 'ownership_request_cancelled',
+      entityType: 'ownershipRequest',
+      entityId: 'r-cancel',
+      timestamp: new Date(),
+    }),
+  ], OTHER_USER_UID, OTHER_EMAIL)).status, 403);
+
+  // Requester cancels atomically with audit log
+  const cancelRes = await fsCommit([
+    updateWrite('apartments/apt-a/ownershipRequests/r-cancel', {
+      status: 'cancelled',
+      reviewedAt: new Date(),
+    }, ['status', 'reviewedAt']),
+    updateWrite('apartments/apt-a/auditLogs/r-cancel-audit', {
+      actorUid: REQUESTER_UID,
+      actorEmail: REQUESTER_EMAIL,
+      actorRole: 'user',
+      action: 'ownership_request_cancelled',
+      entityType: 'ownershipRequest',
+      entityId: 'r-cancel',
+      timestamp: new Date(),
+      description: 'Ownership access request cancelled',
+      changes: { apartmentId: 'apt-a', requestId: 'r-cancel' },
+    }),
+  ], REQUESTER_UID, REQUESTER_EMAIL);
+  assert.equal(cancelRes.status, 200, `Expected 200 for atomic cancel+audit: ${await cancelRes.clone().text()}`);
+});
+
+test('Super Admin recursive apartment deletion removes all 520 audit logs and nested data', async () => {
+  const aptId = 'apt-del-large';
+  assert.equal((await fsSet(`apartments/${aptId}`, makeApartment(aptId, ADMIN_A_UID, 'active'), 'owner')).status, 200);
+  assert.equal((await fsSet(`apartments/${aptId}/months/2026-11`, makeBill('2026-11'), 'owner')).status, 200);
+  assert.equal((await fsSet(`apartments/${aptId}/fund/2026`, {
+    year: 2026, totalAmountPaise: 100000, createdAt: new Date(), updatedAt: new Date(),
+  }, 'owner')).status, 200);
+  assert.equal((await fsSet(`apartments/${aptId}/fund/2026/charges/c1`, {
+    date: new Date(), summary: 'Charge 1', amountPaise: 5000, createdAt: new Date(), updatedAt: new Date(),
+  }, 'owner')).status, 200);
+  assert.equal((await fsSet(`apartments/${aptId}/ownershipRequests/r1`, {
+    requesterUid: REQUESTER_UID, requesterEmail: REQUESTER_EMAIL, requesterName: 'Req', status: 'pending', createdAt: new Date(),
+  }, 'owner')).status, 200);
+  assert.equal((await fsSet(`apartments/${aptId}/ownershipInvitations/i1`, {
+    apartmentId: aptId,
+    invitedEmail: INVITEE_EMAIL,
+    createdByUid: ADMIN_A_UID,
+    createdByEmail: ADMIN_A_EMAIL,
+    createdByRole: 'apartment-admin',
+    status: 'pending',
+    createdAt: new Date(),
+    expiresAt: new Date(Date.now() + 86400000),
+  }, 'owner')).status, 200);
+
+  // Seed 520 audit logs (exceeds single Firestore 450/500 batch limit)
+  const totalAuditLogs = 520;
+  for (let i = 0; i < totalAuditLogs; i += 250) {
+    const writes = [];
+    for (let j = i; j < Math.min(i + 250, totalAuditLogs); j += 1) {
+      writes.push(updateWrite(`apartments/${aptId}/auditLogs/log-${String(j).padStart(4, '0')}`, {
+        actorUid: ADMIN_A_UID,
+        actorEmail: ADMIN_A_EMAIL,
+        actorRole: 'apartment-admin',
+        action: 'bill_edited',
+        entityType: 'month',
+        entityId: '2026-11',
+        timestamp: new Date(),
+      }));
+    }
+    assert.equal((await fsCommit(writes, 'owner')).status, 200, `seed audit chunk ${i}`);
+  }
+
+  // Ordinary admin CANNOT delete apartment
+  assert.equal((await fsDelete(`apartments/${aptId}`, ADMIN_A_UID, ADMIN_A_EMAIL)).status, 403);
+
+  // 1. Delete non-audit subcollections first
+  const nonAuditRes = await fsCommit([
+    deleteWrite(`apartments/${aptId}/months/2026-11`),
+    deleteWrite(`apartments/${aptId}/fund/2026/charges/c1`),
+    deleteWrite(`apartments/${aptId}/fund/2026`),
+    deleteWrite(`apartments/${aptId}/ownershipRequests/r1`),
+    deleteWrite(`apartments/${aptId}/ownershipInvitations/i1`),
+  ], SUPER_ADMIN_UID);
+  assert.equal(nonAuditRes.status, 200, `delete non-audit failed: ${await nonAuditRes.clone().text()}`);
+
+  // 2. Delete parent apartment document
+  assert.equal((await fsDelete(`apartments/${aptId}`, SUPER_ADMIN_UID)).status, 200);
+
+  // 3. Delete ALL 520 audit logs in batches of 450 AFTER parent document deletion
+  for (let i = 0; i < totalAuditLogs; i += 450) {
+    const writes = [];
+    for (let j = i; j < Math.min(i + 450, totalAuditLogs); j += 1) {
+      writes.push(deleteWrite(`apartments/${aptId}/auditLogs/log-${String(j).padStart(4, '0')}`));
+    }
+    const delAuditRes = await fsCommit(writes, SUPER_ADMIN_UID);
+    assert.equal(delAuditRes.status, 200, `delete audit chunk ${i} failed: ${await delAuditRes.clone().text()}`);
+  }
+
+  // 4. Verify ZERO documents remain across parent and every nested subcollection
+  assert.equal((await fsGet(`apartments/${aptId}`, SUPER_ADMIN_UID)).status, 404);
+  const subcollections = ['months', 'fund', 'ownershipRequests', 'ownershipInvitations', 'auditLogs'];
+  for (const sub of subcollections) {
+    const listRes = await fsGet(`apartments/${aptId}/${sub}?pageSize=100`, SUPER_ADMIN_UID);
+    assert.equal(listRes.status, 200);
+    const body = await listRes.json();
+    assert.equal(body.documents?.length ?? 0, 0, `Expected 0 remaining docs in ${sub}, found ${body.documents?.length}`);
+  }
+});

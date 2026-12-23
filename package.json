@@ -13,7 +13,7 @@
     "emulators:export": "firebase emulators:export ./emulator-data --force",
     "test:rules": "firebase emulators:exec --only firestore \"node --test tests/firestore-rules.test.mjs\"",
     "test:integration": "firebase emulators:exec --only auth,firestore \"node --test tests/auth-emulator-integration.test.mjs\"",
-    "test:emulators": "firebase emulators:exec --only auth,firestore \"node --test tests/firestore-rules.test.mjs tests/auth-emulator-integration.test.mjs\""
+    "test:emulators": "firebase emulators:exec --only auth,firestore \"node --test --test-concurrency=1 tests/firestore-rules.test.mjs tests/auth-emulator-integration.test.mjs\""
   },
   "private": true,
   "packageManager": "npm@11.17.0",
@@ -28,6 +28,7 @@
     "bootstrap": "^6.0.0-alpha.2",
     "bootstrap-icons": "^1.13.2",
     "firebase": "^13.4.0",
+    "firebase-admin": "^14.7.0",
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.9",
     "rxjs": "~7.8.0",

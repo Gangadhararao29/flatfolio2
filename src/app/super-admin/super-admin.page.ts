@@ -48,13 +48,9 @@ export class SuperAdminPage implements OnInit {
   protected readonly pendingConfirm = signal<PendingConfirm | null>(null);
 
   protected readonly transferTarget = signal<Apartment | null>(null);
-  protected readonly transferMode = signal<'invite' | 'recovery'>('invite');
   protected readonly detailsRow = signal<ApartmentRow | null>(null);
   protected inviteEmail = '';
   protected inviteConfirmed = false;
-  protected transferUid = '';
-  protected transferEmail = '';
-  protected transferName = '';
 
   protected readonly totalApartments = computed(() => this.rows().length);
   protected readonly activeApartments = computed(() =>
@@ -134,14 +130,10 @@ export class SuperAdminPage implements OnInit {
     queueMicrotask(() => this.confirmDialog()?.open());
   }
 
-  protected openTransferDialog(apartment: Apartment, mode: 'invite' | 'recovery' = 'invite'): void {
+  protected openTransferDialog(apartment: Apartment): void {
     this.transferTarget.set(apartment);
-    this.transferMode.set(mode);
     this.inviteEmail = '';
     this.inviteConfirmed = false;
-    this.transferUid = '';
-    this.transferEmail = '';
-    this.transferName = '';
   }
 
   protected closeTransferDialog(): void {
@@ -182,41 +174,6 @@ export class SuperAdminPage implements OnInit {
     } finally {
       this.saving.set(false);
     }
-  }
-
-  protected async submitDirectTransfer(): Promise<void> {
-    const apartment = this.transferTarget();
-    if (!apartment) {
-      return;
-    }
-    if (!this.transferUid.trim() || !isValidEmailFormat(this.transferEmail)) {
-      this.error.set('Enter a valid verified Firebase UID and email address.');
-      return;
-    }
-    this.pendingConfirm.set({
-      title: `Emergency recovery for ${apartment.name}?`,
-      message: 'This is an exceptional Super Admin recovery action. It immediately moves apartment ownership to the specified verified UID and records an audit entry.',
-      confirmLabel: 'Confirm recovery',
-      destructive: true,
-      action: async () => {
-        this.saving.set(true);
-        try {
-          await this.data.transferOwnershipDirect(apartment, {
-            uid: this.transferUid,
-            email: this.transferEmail,
-            name: this.transferName || this.transferEmail,
-          });
-          this.transferTarget.set(null);
-          this.notice.set(`Emergency ownership recovery completed for ${apartment.name}.`);
-          await this.loadDashboard();
-        } catch (err) {
-          this.showError('Could not complete ownership recovery.', err);
-        } finally {
-          this.saving.set(false);
-        }
-      },
-    });
-    queueMicrotask(() => this.confirmDialog()?.open());
   }
 
   protected requestDeleteApartment(apartment: Apartment): void {

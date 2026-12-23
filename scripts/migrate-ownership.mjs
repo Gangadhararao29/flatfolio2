@@ -132,23 +132,17 @@ if (offlineOnly && !shouldApply) {
   process.exit(0);
 }
 
-let admin;
-try {
-  admin = await import('firebase-admin');
-} catch {
-  console.error(
-    '\nError: "firebase-admin" is required for live preflight and --apply mode. Install it (npm install firebase-admin) or pass --offline for static JSON validation only.',
-  );
-  process.exit(1);
-}
+const { getApps, initializeApp } = await import('firebase-admin/app');
+const { getFirestore, FieldValue } = await import('firebase-admin/firestore');
+const { getAuth } = await import('firebase-admin/auth');
 
-if (admin.default.apps.length === 0) {
+if (getApps().length === 0) {
   const projectId = process.env.GCLOUD_PROJECT || process.env.FIREBASE_PROJECT_ID || 'flatfolio2';
-  admin.default.initializeApp({ projectId });
+  initializeApp({ projectId });
 }
 
-const db = admin.default.firestore();
-const auth = admin.default.auth();
+const db = getFirestore();
+const auth = getAuth();
 
 // 1. Read all existing apartments in Firestore.
 const allAptsSnap = await db.collection('apartments').get();
@@ -258,7 +252,7 @@ for (const item of validatedPlan) {
       adminEmail: item.email,
       adminName: item.name,
       status: item.status,
-      updatedAt: admin.default.firestore.FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
     });
     updatedCount += 1;
     console.log(`  UPDATED: ${item.apartmentId} -> ${item.uid} (${item.email})`);

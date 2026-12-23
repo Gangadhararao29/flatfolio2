@@ -100,74 +100,25 @@
           <p class="small fg-secondary mb-3">
             Current admin: <strong>{{ target.adminName || target.adminEmail || target.adminUid || 'Unassigned' }}</strong>
           </p>
-          <div class="d-flex gap-2 mb-3">
-            <button
-              type="button"
-              class="btn btn-sm"
-              [class.btn-solid]="transferMode() === 'invite'"
-              [class.theme-primary]="transferMode() === 'invite'"
-              [class.btn-outline]="transferMode() !== 'invite'"
-              [class.theme-secondary]="transferMode() !== 'invite'"
-              (click)="transferMode.set('invite')"
-            >
-              Send email invitation (Recommended)
-            </button>
-            <button
-              type="button"
-              class="btn btn-sm"
-              [class.btn-solid]="transferMode() === 'recovery'"
-              [class.theme-danger]="transferMode() === 'recovery'"
-              [class.btn-outline]="transferMode() !== 'recovery'"
-              [class.theme-secondary]="transferMode() !== 'recovery'"
-              (click)="transferMode.set('recovery')"
-            >
-              Emergency recovery
-            </button>
+          <div class="alert alert-warning small mb-3" role="alert">
+            <strong>Ownership transfer warning</strong> — Enter the recipient’s Gmail address carefully.
+            The recipient must sign in using that exact verified Google account and explicitly accept the invitation before ownership transfers.
           </div>
-
-          @if (transferMode() === 'invite') {
-            <div class="alert alert-warning small mb-3" role="alert">
-              <strong>Ownership transfer warning</strong> — The recipient must sign in using the exact invited Google account and accept before ownership transfers.
+          <form class="d-grid gap-2" (ngSubmit)="submitInviteTransfer()">
+            <div>
+              <label class="form-label small" for="sa-invite-email">Recipient Gmail / email address</label>
+              <input id="sa-invite-email" name="inviteEmail" type="email" class="form-control" [(ngModel)]="inviteEmail" placeholder="name@gmail.com" required />
             </div>
-            <form class="d-grid gap-2" (ngSubmit)="submitInviteTransfer()">
-              <div>
-                <label class="form-label small" for="sa-invite-email">Recipient Gmail / email address</label>
-                <input id="sa-invite-email" name="inviteEmail" type="email" class="form-control" [(ngModel)]="inviteEmail" placeholder="name@gmail.com" required />
-              </div>
-              <div class="form-field">
-                <input id="sa-invite-confirm" name="inviteConfirmed" type="checkbox" class="check" [(ngModel)]="inviteConfirmed" />
-                <label class="small ms-1" for="sa-invite-confirm">I have verified the email address carefully.</label>
-              </div>
-              <div class="d-flex justify-content-end mt-1">
-                <button type="submit" class="btn btn-solid theme-primary btn-sm" [disabled]="saving() || !inviteConfirmed">
-                  Create invitation
-                </button>
-              </div>
-            </form>
-          } @else {
-            <div class="alert alert-danger small mb-3" role="alert">
-              <strong>Emergency Recovery (Audited):</strong> Use only when normal invitation/acceptance is unavailable. Never enter an unverified UID — verify it in Firebase Authentication first.
+            <div class="form-field">
+              <input id="sa-invite-confirm" name="inviteConfirmed" type="checkbox" class="check" [(ngModel)]="inviteConfirmed" />
+              <label class="small ms-1" for="sa-invite-confirm">I have verified the email address carefully.</label>
             </div>
-            <form class="row g-2 align-items-end" (ngSubmit)="submitDirectTransfer()">
-              <div class="col-12 col-md-4">
-                <label class="form-label small" for="transfer-uid">Verified Firebase UID</label>
-                <input id="transfer-uid" name="uid" class="form-control" [(ngModel)]="transferUid" required />
-              </div>
-              <div class="col-12 col-md-4">
-                <label class="form-label small" for="transfer-email">Verified email</label>
-                <input id="transfer-email" name="email" type="email" class="form-control" [(ngModel)]="transferEmail" required />
-              </div>
-              <div class="col-12 col-md-4">
-                <label class="form-label small" for="transfer-name">Display name</label>
-                <input id="transfer-name" name="name" class="form-control" [(ngModel)]="transferName" />
-              </div>
-              <div class="col-12 d-flex justify-content-end mt-2">
-                <button type="submit" class="btn btn-solid theme-danger btn-sm" [disabled]="saving()">
-                  Execute emergency recovery
-                </button>
-              </div>
-            </form>
-          }
+            <div class="d-flex justify-content-end mt-1">
+              <button type="submit" class="btn btn-solid theme-primary btn-sm" [disabled]="saving() || !inviteConfirmed">
+                Create invitation
+              </button>
+            </div>
+          </form>
         </div>
       </section>
     }
@@ -301,7 +252,7 @@
                     <button type="button" class="btn btn-outline theme-secondary btn-sm" (click)="openDetails(row)">
                       Audit
                     </button>
-                    <button type="button" class="btn btn-outline theme-secondary btn-sm" (click)="openTransferDialog(row.apartment, 'invite')">
+                    <button type="button" class="btn btn-outline theme-secondary btn-sm" (click)="openTransferDialog(row.apartment)">
                       Transfer
                     </button>
                     @if (row.apartment.status === 'active') {

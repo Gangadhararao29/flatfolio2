@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import {
   collection,
+  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -9,7 +10,6 @@ import {
   runTransaction,
   serverTimestamp,
   Timestamp,
-  updateDoc,
   where,
   writeBatch,
 } from 'firebase/firestore';
@@ -380,7 +380,7 @@ export class DataService {
       ...invSnap.docs.map((item) => item.ref),
     ];
 
-    // Delete non-audit subcollections first in chunks.
+    // 1. Delete all non-audit subcollections first in chunks.
     for (let index = 0; index < subcollectionRefs.length; index += 450) {
       const batch = writeBatch(firestoreDb);
       for (const ref of subcollectionRefs.slice(index, index + 450)) {
@@ -389,27 +389,19 @@ export class DataService {
       await batch.commit();
     }
 
-    // Delete auditLogs together with the parent apartment doc so rules can verify
-    // !existsAfter(/apartments/{apartmentId}) for audit log cleanup.
+    // 2. Delete the parent apartment document.
+    await deleteDoc(doc(firestoreDb, 'apartments', apartmentId));
+
+    // 3. Delete ALL remaining audit logs in chunks after parent deletion.
+    //    Firestore rules permit auditLog deletion for Super Admin whenever
+    //    !apartmentExistsAfter(apartmentId), so every chunk succeeds with zero orphans.
     const auditRefs = auditSnap.docs.map((item) => item.ref);
-    const aptRef = doc(firestoreDb, 'apartments', apartmentId);
-    if (auditRefs.length <= 449) {
-      const finalBatch = writeBatch(firestoreDb);
-      for (const ref of auditRefs) {
-        finalBatch.delete(ref);
+    for (let index = 0; index < auditRefs.length; index += 450) {
+      const batch = writeBatch(firestoreDb);
+      for (const ref of auditRefs.slice(index, index + 450)) {
+        batch.delete(ref);
       }
-      finalBatch.delete(aptRef);
-      await finalBatch.commit();
-    } else {
-      // For very large audit histories, delete apartment last alongside the final chunk.
-      // Note: Firestore rules require !existsAfter(aptRef) for auditLog delete, so we keep
-      // the parent deletion in the same batch when <= 449 logs.
-      const finalBatch = writeBatch(firestoreDb);
-      for (const ref of auditRefs.slice(0, 449)) {
-        finalBatch.delete(ref);
-      }
-      finalBatch.delete(aptRef);
-      await finalBatch.commit();
+      await batch.commit();
     }
   }
 
@@ -505,13 +497,27 @@ export class DataService {
   }
 
   async cancelOwnershipRequest(apartmentId: string, requestId: string): Promise<void> {
-    await updateDoc(
-      doc(firestoreDb, 'apartments', apartmentId, 'ownershipRequests', requestId),
-      {
-        status: 'cancelled',
-        reviewedAt: serverTimestamp(),
+    const user = this.requireSignedInUser();
+    const reqRef = doc(firestoreDb, 'apartments', apartmentId, 'ownershipRequests', requestId);
+    const batch = writeBatch(firestoreDb);
+    batch.update(reqRef, {
+      status: 'cancelled',
+      reviewedAt: serverTimestamp(),
+    });
+    this.addAuditLogToBatch(batch, apartmentId, {
+      actorRole: 'user',
+      action: 'ownership_request_cancelled',
+      entityType: 'ownershipRequest',
+      entityId: requestId,
+      description: `Ownership access request cancelled by ${user.email || user.uid}`,
+      changes: {
+        apartmentId,
+        requestId,
+        cancelledByUid: user.uid,
+        cancelledByEmail: user.email ?? '',
       },
-    );
+    });
+    await batch.commit();
   }
 
   async reviewOwnershipRequest(
@@ -851,47 +857,6 @@ export class DataService {
         },
       });
     });
-  }
-
-  async transferOwnershipDirect(
-    apartment: Apartment,
-    target: { uid: string; email: string; name: string },
-  ): Promise<void> {
-    const user = this.requireSignedInUser();
-    if (!this.permissions.isSuperAdmin(user.uid)) {
-      throw new Error('Only Super Admin can perform an emergency ownership recovery.');
-    }
-    const trimmedUid = target.uid.trim();
-    const normalizedEmail = normalizeEmail(target.email);
-    if (!trimmedUid || trimmedUid.length > 128) {
-      throw new Error('Enter a valid non-empty Firebase Auth UID.');
-    }
-    if (!isValidEmailFormat(normalizedEmail)) {
-      throw new Error('Enter a valid email address.');
-    }
-
-    const recoveryId = crypto.randomUUID();
-    const batch = writeBatch(firestoreDb);
-    batch.update(doc(firestoreDb, 'apartments', apartment.id), {
-      adminUid: trimmedUid,
-      adminEmail: normalizedEmail,
-      adminName: target.name.trim() || normalizedEmail,
-      updatedAt: serverTimestamp(),
-      lastOwnershipTransfer: { type: 'super-admin-recovery', id: recoveryId },
-    });
-    this.addAuditLogToBatch(batch, apartment.id, {
-      actorRole: 'super-admin',
-      action: 'super_admin_recovery',
-      entityType: 'apartment',
-      entityId: apartment.id,
-      description: `Super Admin emergency ownership recovery to ${normalizedEmail} (${trimmedUid})`,
-      changes: {
-        recoveryId,
-        adminUid: { from: apartment.adminUid, to: trimmedUid },
-        adminEmail: { from: apartment.adminEmail, to: normalizedEmail },
-      },
-    });
-    await batch.commit();
   }
 
   // ===== Apartment Fund =====

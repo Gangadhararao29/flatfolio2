@@ -797,6 +797,15 @@ service cloud.firestore {
             )
             || (
               request.resource.data.actorRole == 'user'
+              && request.resource.data.action == 'ownership_request_cancelled'
+              && request.resource.data.entityType == 'ownershipRequest'
+              && exists(/databases/$(database)/documents/apartments/$(apartmentId)/ownershipRequests/$(request.resource.data.entityId))
+              && get(/databases/$(database)/documents/apartments/$(apartmentId)/ownershipRequests/$(request.resource.data.entityId)).data.requesterUid == request.auth.uid
+              && get(/databases/$(database)/documents/apartments/$(apartmentId)/ownershipRequests/$(request.resource.data.entityId)).data.status == 'pending'
+              && getAfter(/databases/$(database)/documents/apartments/$(apartmentId)/ownershipRequests/$(request.resource.data.entityId)).data.status == 'cancelled'
+            )
+            || (
+              request.resource.data.actorRole == 'user'
               && request.resource.data.action in [
                 'ownership_invitation_accepted',
                 'ownership_transferred'
