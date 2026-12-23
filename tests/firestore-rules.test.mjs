@@ -184,8 +184,30 @@ test('Apartment access, privacy, and deletion rules', async () => {
   assert.equal((await fsGet('apartments/apt-a', null)).status, 200);
   // Public list (anonymous directory enumeration) denied
   assert.equal((await fsGet('apartments', null)).status, 403);
-  // Signed-in list allowed
-  assert.equal((await fsGet('apartments', ADMIN_A_UID, ADMIN_A_EMAIL)).status, 200);
+  // Non-super-admin unfiltered list denied
+  assert.equal((await fsGet('apartments', ADMIN_A_UID, ADMIN_A_EMAIL)).status, 403);
+  assert.equal((await fsGet('apartments', OTHER_USER_UID, OTHER_EMAIL)).status, 403);
+  // Apartment admin filtered query (where adminUid == uid) allowed
+  const queryUrl = `http://${FIRESTORE_HOST}/v1/projects/${PROJECT_ID}/databases/(default)/documents:runQuery`;
+  const adminQueryRes = await fetch(queryUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...authHeader(ADMIN_A_UID, ADMIN_A_EMAIL) },
+    body: JSON.stringify({
+      structuredQuery: {
+        from: [{ collectionId: 'apartments' }],
+        where: {
+          fieldFilter: {
+            field: { fieldPath: 'adminUid' },
+            op: 'EQUAL',
+            value: { stringValue: ADMIN_A_UID },
+          },
+        },
+      },
+    }),
+  });
+  assert.equal(adminQueryRes.status, 200);
+  // Super Admin unfiltered list allowed
+  assert.equal((await fsGet('apartments', SUPER_ADMIN_UID)).status, 200);
   // Public writes denied
   assert.equal((await fsPatch('apartments/apt-a', { name: 'Hacked' }, ['name'], null)).status, 403);
   // Admin A edits own apartment
@@ -244,6 +266,25 @@ test('Atomic Request Admin Access rules (bidirectional enforcement)', async () =
 
   // Unauthenticated denied
   assert.equal((await fsSet('apartments/apt-a/ownershipRequests/r1', reqData, null)).status, 403);
+  // Unverified email claim denied
+  assert.equal((await fsSet('apartments/apt-a/ownershipRequests/r-unver', reqData, REQUESTER_UID, REQUESTER_EMAIL, false)).status, 403);
+  // Missing email claim denied
+  const noEmailHeader = {
+    Authorization: `Bearer ${Buffer.from(JSON.stringify({ alg: 'none', typ: 'JWT' })).toString('base64url')}.${Buffer.from(JSON.stringify({
+      sub: REQUESTER_UID, user_id: REQUESTER_UID, iss: `https://securetoken.google.com/${PROJECT_ID}`, aud: PROJECT_ID,
+      iat: Math.floor(Date.now() / 1000) - 60, exp: Math.floor(Date.now() / 1000) + 3600,
+    })).toString('base64url')}.`,
+  };
+  const noEmailRes = await fetch(`${BASE_URL}/apartments/apt-a/ownershipRequests/r-noemail`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...noEmailHeader },
+    body: JSON.stringify(toFields(reqData)),
+  });
+  assert.equal(noEmailRes.status, 403);
+  // Mismatched email claim denied
+  assert.equal((await fsSet('apartments/apt-a/ownershipRequests/r-mismatch', {
+    ...reqData, requesterEmail: OTHER_EMAIL,
+  }, REQUESTER_UID, REQUESTER_EMAIL, true)).status, 403);
   // Spoofed requesterUid denied
   assert.equal((await fsSet('apartments/apt-a/ownershipRequests/r-spoof', {
     ...reqData, requesterUid: OTHER_USER_UID,
@@ -341,6 +382,7 @@ test('Direct email ownership invitation rules (positive & negative)', async () =
   const validInvite = {
     apartmentId: 'apt-a',
     invitedEmail: INVITEE_EMAIL,
+    expectedAdminUid: ADMIN_A_UID,
     createdByUid: ADMIN_A_UID,
     createdByEmail: ADMIN_A_EMAIL,
     createdByRole: 'apartment-admin',
@@ -504,6 +546,44 @@ test('Direct email ownership invitation rules (positive & negative)', async () =
   // Previous admin lost edit access; new admin has edit access
   assert.equal((await fsPatch('apartments/apt-a', { name: 'Old Admin Blocked', updatedAt: new Date() }, ['name', 'updatedAt'], ADMIN_A_UID, ADMIN_A_EMAIL)).status, 403);
   assert.equal((await fsPatch('apartments/apt-a', { name: 'Invitee Edit OK', updatedAt: new Date() }, ['name', 'updatedAt'], INVITEE_UID, INVITEE_EMAIL)).status, 200);
+});
+
+test('Stale Super Admin invitation is rejected after apartment ownership changes', async () => {
+  const futureExpiry = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  // Super Admin creates invitation while ADMIN_A_UID owns apt-a
+  assert.equal((await fsSet('apartments/apt-a/ownershipInvitations/sa-stale-inv', {
+    apartmentId: 'apt-a',
+    invitedEmail: INVITEE_EMAIL,
+    expectedAdminUid: ADMIN_A_UID,
+    createdByUid: SUPER_ADMIN_UID,
+    createdByEmail: 'sa@example.com',
+    createdByRole: 'super-admin',
+    status: 'pending',
+    createdAt: new Date(),
+    expiresAt: futureExpiry,
+  }, SUPER_ADMIN_UID)).status, 200);
+
+  // Apartment ownership changes to ADMIN_B_UID (e.g., via approved request)
+  assert.equal((await fsSet('apartments/apt-a', makeApartment('apt-a', ADMIN_B_UID, 'active'), 'owner')).status, 200);
+
+  // Stale Super Admin invitation CANNOT override the new owner
+  const staleAccept = await fsCommit([
+    updateWrite('apartments/apt-a', {
+      adminUid: INVITEE_UID,
+      adminEmail: INVITEE_EMAIL,
+      adminName: 'Invitee',
+      updatedAt: new Date(),
+      lastOwnershipTransfer: { type: 'invitation', id: 'sa-stale-inv' },
+    }, ['adminUid', 'adminEmail', 'adminName', 'updatedAt', 'lastOwnershipTransfer']),
+    updateWrite('apartments/apt-a/ownershipInvitations/sa-stale-inv', {
+      status: 'accepted',
+      acceptedAt: new Date(),
+      acceptedByUid: INVITEE_UID,
+      acceptedByEmail: INVITEE_EMAIL,
+      acceptedByName: 'Invitee',
+    }, ['status', 'acceptedAt', 'acceptedByUid', 'acceptedByEmail', 'acceptedByName']),
+  ], INVITEE_UID, INVITEE_EMAIL, true);
+  assert.equal(staleAccept.status, 403);
 });
 
 test('Audit log immutability, Super Admin recursive delete, and legacy token lockdown', async () => {

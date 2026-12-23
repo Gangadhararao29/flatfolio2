@@ -121,6 +121,7 @@ export interface OwnershipInvitation {
   id: string;
   apartmentId: string;
   invitedEmail: string;
+  expectedAdminUid?: string;
   createdByUid: string;
   createdByEmail: string;
   createdByRole: 'apartment-admin' | 'super-admin';

@@ -25,7 +25,7 @@ rules_version = '2';
 //
 // Note on read privacy:
 //   - `get` on apartments/{apartmentId} is public so direct apartment links (/:apartmentId) work without signing in.
-//   - `list` on apartments requires authentication to prevent anonymous enumeration of all apartments.
+//   - `list` on apartments is restricted to Super Admin or the apartment's own adminUid.
 //
 // Collection: apartments/{apartmentId}/months/{monthId}
 // Document ID: monthId (matches month field)
@@ -83,6 +83,7 @@ rules_version = '2';
 //   - createdByUid: string (required, immutable, 1..128 chars)
 //   - createdByEmail: string (required, immutable, 0..254 chars)
 //   - createdByRole: string (required, immutable, enum: 'apartment-admin' | 'super-admin')
+//   - expectedAdminUid: string (optional, immutable, 0..128 chars, binds invitation to current apartment adminUid)
 //   - status: string (required, enum: 'pending' | 'accepted' | 'cancelled' | 'expired')
 //   - createdAt: timestamp (required, immutable)
 //   - expiresAt: timestamp (required, immutable)
@@ -211,6 +212,16 @@ service cloud.firestore {
           && val.id.size() > 0
           && val.id.size() <= 128
         );
+    }
+
+    function invitationMatchesCurrentOwner(invData, aptData) {
+      return (
+        'expectedAdminUid' in invData
+        && invData.expectedAdminUid == aptData.adminUid
+      ) || (
+        !('expectedAdminUid' in invData)
+        && invData.createdByUid == aptData.adminUid
+      );
     }
 
     // ===============================================================
@@ -381,6 +392,7 @@ service cloud.firestore {
           'createdByUid',
           'createdByEmail',
           'createdByRole',
+          'expectedAdminUid',
           'status',
           'createdAt',
           'expiresAt',
@@ -414,6 +426,7 @@ service cloud.firestore {
         && data.createdByEmail is string
         && data.createdByEmail.size() <= 254
         && data.createdByRole in ['apartment-admin', 'super-admin']
+        && isOptionalString(data, 'expectedAdminUid', 128)
         && data.status in ['pending', 'accepted', 'cancelled', 'expired']
         && data.createdAt is timestamp
         && data.expiresAt is timestamp
@@ -507,9 +520,9 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/apartments/$(apartmentId)/ownershipInvitations/$(request.resource.data.lastOwnershipTransfer.id)).data.invitedEmail == request.auth.token.email.lower()
         && get(/databases/$(database)/documents/apartments/$(apartmentId)/ownershipInvitations/$(request.resource.data.lastOwnershipTransfer.id)).data.expiresAt is timestamp
         && get(/databases/$(database)/documents/apartments/$(apartmentId)/ownershipInvitations/$(request.resource.data.lastOwnershipTransfer.id)).data.expiresAt > request.time
-        && (
-          get(/databases/$(database)/documents/apartments/$(apartmentId)/ownershipInvitations/$(request.resource.data.lastOwnershipTransfer.id)).data.createdByUid == resource.data.adminUid
-          || get(/databases/$(database)/documents/apartments/$(apartmentId)/ownershipInvitations/$(request.resource.data.lastOwnershipTransfer.id)).data.createdByRole == 'super-admin'
+        && invitationMatchesCurrentOwner(
+          get(/databases/$(database)/documents/apartments/$(apartmentId)/ownershipInvitations/$(request.resource.data.lastOwnershipTransfer.id)).data,
+          resource.data
         )
         && getAfter(/databases/$(database)/documents/apartments/$(apartmentId)/ownershipInvitations/$(request.resource.data.lastOwnershipTransfer.id)).data.status == 'accepted'
         && getAfter(/databases/$(database)/documents/apartments/$(apartmentId)/ownershipInvitations/$(request.resource.data.lastOwnershipTransfer.id)).data.acceptedByUid == request.auth.uid
@@ -521,9 +534,9 @@ service cloud.firestore {
     // ===============================================================
 
     match /apartments/{apartmentId} {
-      // Public direct link viewing is preserved; listing requires authentication
+      // Public direct link viewing is preserved; listing restricted to Super Admin or apartment admin
       allow get: if true;
-      allow list: if isSignedIn();
+      allow list: if isSuperAdmin() || isApartmentAdminData(resource.data);
 
       allow create: if isSignedIn()
         && isValidApartment(request.resource.data, apartmentId)
@@ -610,21 +623,16 @@ service cloud.firestore {
           || isApartmentAdmin(apartmentId)
           || (isSignedIn() && resource.data.requesterUid == request.auth.uid);
 
-        allow create: if isSignedIn()
+        allow create: if hasVerifiedEmail()
           && isActiveApartment(apartmentId)
           && !isApartmentAdmin(apartmentId)
           && isValidOwnershipRequest(request.resource.data)
           && request.resource.data.requesterUid == request.auth.uid
+          && request.resource.data.requesterEmail == request.auth.token.email.lower()
           && request.resource.data.status == 'pending'
           && !('reviewedAt' in request.resource.data)
           && !('reviewedByUid' in request.resource.data)
-          && !('reviewedByEmail' in request.resource.data)
-          && (
-            !('email' in request.auth.token)
-            || !(request.auth.token.email is string)
-            || request.resource.data.requesterEmail == request.auth.token.email
-            || request.resource.data.requesterEmail == request.auth.token.email.lower()
-          );
+          && !('reviewedByEmail' in request.resource.data);
 
         allow update: if isValidOwnershipRequest(request.resource.data)
           && (
@@ -694,6 +702,13 @@ service cloud.firestore {
             )
           )
           && request.resource.data.createdByUid == request.auth.uid
+          && (
+            !('expectedAdminUid' in request.resource.data)
+            || (
+              apartmentExists(apartmentId)
+              && request.resource.data.expectedAdminUid == apartmentDoc(apartmentId).data.adminUid
+            )
+          )
           && request.resource.data.status == 'pending'
           && request.resource.data.expiresAt > request.time
           && !('acceptedAt' in request.resource.data)
@@ -735,9 +750,9 @@ service cloud.firestore {
               && resource.data.expiresAt is timestamp
               && resource.data.expiresAt > request.time
               && resource.data.invitedEmail == request.auth.token.email.lower()
-              && (
-                resource.data.createdByUid == apartmentDoc(apartmentId).data.adminUid
-                || resource.data.createdByRole == 'super-admin'
+              && invitationMatchesCurrentOwner(
+                resource.data,
+                apartmentDoc(apartmentId).data
               )
               && request.resource.data.status == 'accepted'
               && request.resource.data.acceptedByUid == request.auth.uid

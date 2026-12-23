@@ -274,6 +274,7 @@ test('Auth Emulator: end-to-end Direct Email Transfer workflow', async () => {
         ...toFields({
           apartmentId: 'int-apt-2',
           invitedEmail: 'invitee@gmail.com',
+          expectedAdminUid: admin.uid,
           createdByUid: admin.uid,
           createdByEmail: admin.email,
           createdByRole: 'apartment-admin',

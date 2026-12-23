@@ -409,6 +409,10 @@ export class DataService {
 
   async createOwnershipRequest(apartment: Apartment): Promise<string> {
     const user = this.requireSignedInUser();
+    if (!user.email || !user.emailVerified) {
+      throw new Error('Sign in with a verified Google account to request admin access.');
+    }
+    const requesterEmail = normalizeEmail(user.email);
     if (apartment.adminUid === user.uid) {
       throw new Error('You are already the administrator of this apartment.');
     }
@@ -430,8 +434,8 @@ export class DataService {
     const batch = writeBatch(firestoreDb);
     batch.set(reqRef, {
       requesterUid: user.uid,
-      requesterEmail: user.email ?? '',
-      requesterName: user.displayName ?? user.email ?? 'User',
+      requesterEmail,
+      requesterName: user.displayName ?? requesterEmail,
       status: 'pending' as OwnershipRequestStatus,
       createdAt: serverTimestamp(),
     });
@@ -440,10 +444,10 @@ export class DataService {
       action: 'ownership_request_submitted',
       entityType: 'ownershipRequest',
       entityId: reqRef.id,
-      description: `Ownership access requested by ${user.email || user.uid}`,
+      description: `Ownership access requested by ${requesterEmail}`,
       changes: {
         requesterUid: user.uid,
-        requesterEmail: user.email ?? '',
+        requesterEmail,
       },
     });
     await batch.commit();
@@ -661,6 +665,7 @@ export class DataService {
     batch.set(invRef, {
       apartmentId: apartment.id,
       invitedEmail,
+      expectedAdminUid: apartment.adminUid,
       createdByUid: user.uid,
       createdByEmail: user.email ?? '',
       createdByRole: role === 'super-admin' ? 'super-admin' : 'apartment-admin',
@@ -819,10 +824,11 @@ export class DataService {
         throw new Error('This invitation has expired.');
       }
 
-      const createdByUid = String(invData['createdByUid'] ?? '');
-      const createdByRole = String(invData['createdByRole'] ?? 'apartment-admin');
-      if (createdByRole !== 'super-admin' && createdByUid !== currentAdminUid) {
-        throw new Error('The apartment administrator changed after this invitation was created.');
+      const expectedAdminUid = typeof invData['expectedAdminUid'] === 'string'
+        ? invData['expectedAdminUid']
+        : String(invData['createdByUid'] ?? '');
+      if (expectedAdminUid !== currentAdminUid) {
+        throw new Error('The apartment administrator changed after this invitation was created. Please ask the current administrator for a new invitation.');
       }
 
       const displayName = user.displayName || userEmail;
@@ -1040,6 +1046,7 @@ export class DataService {
       id,
       apartmentId: String(data['apartmentId'] ?? ''),
       invitedEmail: String(data['invitedEmail'] ?? ''),
+      ...(typeof data['expectedAdminUid'] === 'string' ? { expectedAdminUid: data['expectedAdminUid'] } : {}),
       createdByUid: String(data['createdByUid'] ?? ''),
       createdByEmail: String(data['createdByEmail'] ?? ''),
       createdByRole: (data['createdByRole'] as 'apartment-admin' | 'super-admin') ?? 'apartment-admin',
