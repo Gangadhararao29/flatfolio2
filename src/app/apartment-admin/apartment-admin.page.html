@@ -42,10 +42,10 @@
         </section>
       } @else if (apartment(); as currentApartment) {
         @if (isSuperAdminMode()) {
-          <div class="alert alert-info d-flex align-items-center gap-2 mb-3" role="status">
+          <p class="ff-eyebrow d-flex align-items-center gap-1 mt-2 mb-2" role="status">
             <i class="bi bi-shield-fill-check" aria-hidden="true"></i>
-            <span>Super Admin editing mode — managing <strong>{{ currentApartment.name }}</strong></span>
-          </div>
+            <span>Super Admin editing mode</span>
+          </p>
         }
       }
 
@@ -79,20 +79,31 @@
                   {{ houses.length }} flats
                 </p>
               </div>
-              <div class="d-flex flex-wrap gap-2">
+              <div class="header-quick-actions">
                 <a
                   class="btn btn-outline theme-secondary btn-sm"
                   [routerLink]="['/apartment', currentApartment.id, 'fund']"
                 >
                   <i class="bi bi-piggy-bank" aria-hidden="true"></i>
-                  Apartment Fund
+                  <span>Fund</span>
                 </a>
+                <button
+                  class="btn btn-outline theme-secondary btn-sm"
+                  type="button"
+                  (click)="openAuditModal()"
+                >
+                  <i class="bi bi-clock-history" aria-hidden="true"></i>
+                  <span>Audit</span>
+                  @if (auditLogs().length > 0) {
+                    <span class="audit-count-pill">{{ auditLogs().length }}</span>
+                  }
+                </button>
                 <a
                   class="btn btn-outline theme-secondary btn-sm"
                   [routerLink]="['/', currentApartment.id]"
                 >
                   <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
-                  Open apartment page
+                  <span>Open</span>
                 </a>
               </div>
             </div>
@@ -138,8 +149,8 @@
             <div class="col-12">
               <section class="house-builder">
                 <h2><i class="bi bi-grid-3x3-gap" aria-hidden="true"></i> Generate flat numbers</h2>
-                <div class="row g-2 align-items-end">
-                  <div class="col-6 md:col-2">
+                <div class="generator-grid">
+                  <div>
                     <label class="form-label small mb-1" for="floor-count">Upper floors</label>
                     <input
                       id="floor-count"
@@ -152,10 +163,8 @@
                       [(ngModel)]="floorCount"
                     />
                   </div>
-                  <div class="col-6 md:col-2">
-                    <label class="form-label small mb-1" for="houses-per-floor"
-                      >Houses per floor</label
-                    >
+                  <div>
+                    <label class="form-label small mb-1" for="houses-per-floor">Flats per floor</label>
                     <input
                       id="houses-per-floor"
                       class="form-control"
@@ -167,8 +176,8 @@
                       [(ngModel)]="housesPerFloor"
                     />
                   </div>
-                  <div class="col-12 md:col-4">
-                    <div class="form-field">
+                  <div class="generator-checks">
+                    <label class="generator-check" for="across-floors">
                       <input
                         id="across-floors"
                         class="check"
@@ -176,13 +185,9 @@
                         name="acrossFloors"
                         [(ngModel)]="generateAcrossFloors"
                       />
-                      <label class="form-check-label ms-1" for="across-floors"
-                        >Floor wise mapping</label
-                      >
-                    </div>
-                  </div>
-                  <div class="col-12 md:col-2">
-                    <div class="form-field">
+                      <span>Floor-wise mapping</span>
+                    </label>
+                    <label class="generator-check" for="include-ground">
                       <input
                         id="include-ground"
                         class="check"
@@ -190,21 +195,17 @@
                         name="includeGround"
                         [(ngModel)]="includeGroundFloor"
                       />
-                      <label class="form-check-label ms-1" for="include-ground"
-                        >Include ground floor</label
-                      >
-                    </div>
+                      <span>Include ground floor</span>
+                    </label>
                   </div>
-                  <div class="col-12 md:col-2">
-                    <button
-                      class="btn btn-outline theme-secondary w-100"
-                      type="button"
-                      (click)="requestGenerateHouses()"
-                    >
-                      <i class="bi bi-magic" aria-hidden="true"></i>
-                      Generate numbers
-                    </button>
-                  </div>
+                  <button
+                    class="btn btn-outline theme-secondary generator-btn"
+                    type="button"
+                    (click)="requestGenerateHouses()"
+                  >
+                    <i class="bi bi-magic" aria-hidden="true"></i>
+                    <span>Generate</span>
+                  </button>
                 </div>
                 <p class="form-text mb-2">
                   {{
@@ -216,6 +217,7 @@
                 <div class="d-grid gap-2">
                   @for (house of houses; track house.id; let index = $index) {
                     <div class="house-row">
+                      <span class="house-index" aria-hidden="true">{{ index + 1 }}</span>
                       <label class="visually-hidden" [for]="'house-' + house.id"
                         >Flat {{ index + 1 }} number</label
                       >
@@ -255,9 +257,10 @@
                         type="button"
                         (click)="removeHouse(house.id)"
                         [attr.aria-label]="'Remove flat ' + house.number"
+                        title="Remove flat"
                       >
                         <i class="bi bi-trash3" aria-hidden="true"></i>
-                        <span>Remove</span>
+                        <span class="remove-flat-label">Remove</span>
                       </button>
                     </div>
                   }
@@ -313,170 +316,201 @@
             </p>
 
             @for (group of groups(); track group.id) {
-              <section class="billing-group">
-                <div class="billing-group-heading">
-                  <div class="billing-group-identity">
-                    @if (isDefaultGroup(group.id)) {
-                      <h3>{{ group.label }}</h3>
-                    } @else {
-                      <label class="form-label small mb-1" [for]="group.id + '-name'"
-                        >Group name</label
+              @let groupCats = categoriesForGroup(group.id);
+              <section class="billing-group" [class.billing-group-open]="isGroupExpanded(group.id)">
+                <div class="billing-group-header-row">
+                  <button
+                    type="button"
+                    class="billing-group-toggle d-md-none"
+                    [attr.aria-expanded]="isGroupExpanded(group.id)"
+                    [attr.aria-controls]="'group-body-' + group.id"
+                    (click)="toggleGroupCollapsed(group.id)"
+                  >
+                    <span class="billing-group-toggle-main">
+                      <strong>{{ group.label || 'Unnamed group' }}</strong>
+                      <span
+                        class="allocation-tag"
+                        [class.allocation-tag-equal]="group.allocation === 'equal'"
+                        [class.allocation-tag-manual]="group.allocation === 'manual'"
+                        [class.allocation-tag-fixed]="group.allocation === 'fixed'"
+                        [class.allocation-tag-usage]="group.allocation === 'usage'"
                       >
-                      <input
-                        class="form-control"
-                        [id]="group.id + '-name'"
-                        [ngModel]="group.label"
-                        (ngModelChange)="updateGroupLabel(group.id, $event)"
-                        [ngModelOptions]="{ standalone: true }"
-                        placeholder="Enter group name"
-                      />
-                    }
-                    @if (group.id === 'water') {
-                      <p class="small fg-secondary mb-0">Shares Water meter readings.</p>
-                    }
-                  </div>
-                  <div class="billing-group-controls">
-                    <div>
-                      <label class="form-label small mb-1" [for]="group.id + '-allocation'">
-                        Allocation method
-                      </label>
-                      <select
-                        class="form-control form-control-caret"
-                        [id]="group.id + '-allocation'"
-                        [ngModel]="group.allocation"
-                        (ngModelChange)="updateGroupAllocation(group.id, $event)"
-                        [ngModelOptions]="{ standalone: true }"
-                      >
-                        <option value="equal">Split equally</option>
-                        <option value="manual">Enter each flat’s amount</option>
-                        <option value="fixed">Fixed amount per flat</option>
-                        <option value="usage">Split by usage</option>
-                      </select>
-                    </div>
-                    <button
-                      class="btn btn-outline theme-secondary btn-sm"
-                      type="button"
-                      (click)="addCategory(group.id)"
-                    >
-                      <i class="bi bi-plus-lg" aria-hidden="true"></i>
-                      Add expense
-                    </button>
-                    @if (!isDefaultGroup(group.id)) {
-                      <button
-                        class="btn btn-outline theme-danger btn-sm"
-                        type="button"
-                        (click)="requestRemoveGroup(group)"
-                        [attr.aria-label]="'Remove group ' + (group.label || 'custom group')"
-                      >
-                        <i class="bi bi-trash3" aria-hidden="true"></i>
-                        Remove group
-                      </button>
-                    }
-                  </div>
+                        {{ group.allocation }}
+                      </span>
+                      <span class="small fg-secondary">{{ groupCats.length }} items</span>
+                    </span>
+                    <i
+                      class="bi"
+                      [class.bi-chevron-up]="isGroupExpanded(group.id)"
+                      [class.bi-chevron-down]="!isGroupExpanded(group.id)"
+                      aria-hidden="true"
+                    ></i>
+                  </button>
                 </div>
 
-                <div class="row g-2 md:g-3">
-                  @for (category of categoriesForGroup(group.id); track category.id) {
-                    <div class="col-12 lg:col-6">
-                      <div class="category-card">
-                        <div class="d-flex align-items-end gap-2 mb-2">
-                          <div class="flex-grow-1">
+                <div class="billing-group-body" [id]="'group-body-' + group.id">
+                  <div class="billing-group-heading">
+                    <div class="billing-group-identity">
+                      @if (isDefaultGroup(group.id)) {
+                        <h3 class="d-none d-md-block">{{ group.label }}</h3>
+                      } @else {
+                        <label class="form-label small mb-1" [for]="group.id + '-name'"
+                          >Group name</label
+                        >
+                        <input
+                          class="form-control"
+                          [id]="group.id + '-name'"
+                          [ngModel]="group.label"
+                          (ngModelChange)="updateGroupLabel(group.id, $event)"
+                          [ngModelOptions]="{ standalone: true }"
+                          placeholder="Enter group name"
+                        />
+                      }
+                      <div class="allocation-inline">
+                        <label class="form-label small mb-1" [for]="group.id + '-allocation'">
+                          Allocation method
+                        </label>
+                        <select
+                          class="form-control form-control-caret"
+                          [id]="group.id + '-allocation'"
+                          [ngModel]="group.allocation"
+                          (ngModelChange)="updateGroupAllocation(group.id, $event)"
+                          [ngModelOptions]="{ standalone: true }"
+                        >
+                          <option value="equal">Split equally</option>
+                          <option value="manual">Enter each flat’s amount</option>
+                          <option value="fixed">Fixed amount per flat</option>
+                          <option value="usage">Split by usage</option>
+                        </select>
+                      </div>
+                      @if (group.id === 'water') {
+                        <p class="small fg-secondary mb-0 mt-1">Shares Water meter readings.</p>
+                      }
+                    </div>
+                    <div class="billing-group-controls">
+                      <button
+                        class="btn btn-outline theme-secondary btn-sm"
+                        type="button"
+                        (click)="addCategory(group.id)"
+                      >
+                        <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                        Add expense
+                      </button>
+                      @if (!isDefaultGroup(group.id)) {
+                        <button
+                          class="btn btn-outline theme-danger btn-sm"
+                          type="button"
+                          (click)="requestRemoveGroup(group)"
+                          [attr.aria-label]="'Remove group ' + (group.label || 'custom group')"
+                        >
+                          <i class="bi bi-trash3" aria-hidden="true"></i>
+                          Remove group
+                        </button>
+                      }
+                    </div>
+                  </div>
+
+                  <div class="row g-2 md:g-3">
+                    @for (category of groupCats; track category.id) {
+                      <div class="col-12 lg:col-6">
+                        <div class="category-card">
+                          <div class="d-flex align-items-end gap-2 mb-2">
+                            <div class="flex-grow-1 min-w-0">
+                              <label
+                                class="form-label small mb-1"
+                                [for]="currentApartment.id + '-' + category.id + '-label'"
+                                >Expense label</label
+                              >
+                              <input
+                                class="form-control"
+                                [id]="currentApartment.id + '-' + category.id + '-label'"
+                                [ngModel]="category.label"
+                                (ngModelChange)="updateCategoryLabel(category.id, $event)"
+                                [ngModelOptions]="{ standalone: true }"
+                              />
+                            </div>
+                            <button
+                              class="btn btn-outline theme-danger flex-shrink-0"
+                              type="button"
+                              (click)="removeCategory(category.id)"
+                              [attr.aria-label]="'Remove ' + category.label"
+                            >
+                              <i class="bi bi-trash3" aria-hidden="true"></i>
+                              <span class="d-none d-sm-inline">Remove</span>
+                            </button>
+                          </div>
+                          <label
+                            class="form-label small mb-1"
+                            [for]="currentApartment.id + '-' + category.id + '-group'"
+                            >Expense group</label
+                          >
+                          <select
+                            class="form-control form-control-caret mb-2"
+                            [id]="currentApartment.id + '-' + category.id + '-group'"
+                            [ngModel]="category.group"
+                            (ngModelChange)="updateCategoryGroup(category.id, $event)"
+                            [ngModelOptions]="{ standalone: true }"
+                          >
+                            @for (option of groups(); track option.id) {
+                              <option [value]="option.id">
+                                {{ option.label || 'Unnamed group' }}
+                              </option>
+                            }
+                          </select>
+                          @if (group.allocation === 'fixed') {
                             <label
-                              class="form-label small mb-1"
-                              [for]="currentApartment.id + '-' + category.id + '-label'"
-                              >Expense label</label
+                              class="form-label small mt-2 mb-1"
+                              [for]="currentApartment.id + '-' + category.id + '-fixed'"
+                              >Amount per flat (₹)</label
                             >
                             <input
                               class="form-control"
-                              [id]="currentApartment.id + '-' + category.id + '-label'"
-                              [ngModel]="category.label"
-                              (ngModelChange)="updateCategoryLabel(category.id, $event)"
+                              type="number"
+                              inputmode="decimal"
+                              min="0"
+                              step="0.01"
+                              [id]="currentApartment.id + '-' + category.id + '-fixed'"
+                              [ngModel]="moneyInput(category.fixedAmountCents)"
+                              (ngModelChange)="updateFixedAmount(category.id, $event)"
                               [ngModelOptions]="{ standalone: true }"
                             />
-                          </div>
-                          <button
-                            class="btn btn-outline theme-danger flex-shrink-0"
-                            type="button"
-                            (click)="removeCategory(category.id)"
-                            [attr.aria-label]="'Remove ' + category.label"
-                          >
-                            <i class="bi bi-trash3" aria-hidden="true"></i>
-                            Remove
-                          </button>
-                        </div>
-                        <label
-                          class="form-label small mb-1"
-                          [for]="currentApartment.id + '-' + category.id + '-group'"
-                          >Expense group</label
-                        >
-                        <select
-                          class="form-control form-control-caret mb-2"
-                          [id]="currentApartment.id + '-' + category.id + '-group'"
-                          [ngModel]="category.group"
-                          (ngModelChange)="updateCategoryGroup(category.id, $event)"
-                          [ngModelOptions]="{ standalone: true }"
-                        >
-                          @for (option of groups(); track option.id) {
-                            <option [value]="option.id">
-                              {{ option.label || 'Unnamed group' }}
-                            </option>
                           }
-                        </select>
-                        @if (group.allocation === 'fixed') {
-                          <label
-                            class="form-label small mt-2 mb-1"
-                            [for]="currentApartment.id + '-' + category.id + '-fixed'"
-                            >Amount per flat (₹)</label
-                          >
-                          <input
-                            class="form-control"
-                            type="number"
-                            inputmode="decimal"
-                            min="0"
-                            step="0.01"
-                            [id]="currentApartment.id + '-' + category.id + '-fixed'"
-                            [ngModel]="moneyInput(category.fixedAmountCents)"
-                            (ngModelChange)="updateFixedAmount(category.id, $event)"
-                            [ngModelOptions]="{ standalone: true }"
-                          />
-                        }
-                        @if (group.allocation === 'usage') {
-                          <label
-                            class="form-label small mt-2 mb-1"
-                            [for]="currentApartment.id + '-' + category.id + '-unit'"
-                            >Usage unit label</label
-                          >
-                          <input
-                            class="form-control"
-                            [id]="currentApartment.id + '-' + category.id + '-unit'"
-                            [ngModel]="category.usageUnit"
-                            (ngModelChange)="updateUsageUnit(category.id, $event)"
-                            [ngModelOptions]="{ standalone: true }"
-                          />
-                        }
-                        @if (group.allocation === 'equal' || group.allocation === 'usage') {
-                          <div class="form-field mt-2">
+                          @if (group.allocation === 'usage') {
+                            <label
+                              class="form-label small mt-2 mb-1"
+                              [for]="currentApartment.id + '-' + category.id + '-unit'"
+                              >Usage unit label</label
+                            >
                             <input
-                              class="check"
-                              type="checkbox"
-                              [id]="currentApartment.id + '-' + category.id + '-quantity-rate'"
-                              [ngModel]="isQuantityRateCategory(category)"
-                              (ngModelChange)="updateUseQuantityRate(category.id, $event)"
+                              class="form-control"
+                              [id]="currentApartment.id + '-' + category.id + '-unit'"
+                              [ngModel]="category.usageUnit"
+                              (ngModelChange)="updateUsageUnit(category.id, $event)"
                               [ngModelOptions]="{ standalone: true }"
                             />
+                          }
+                          @if (group.allocation === 'equal' || group.allocation === 'usage') {
                             <label
-                              class="small"
+                              class="generator-check mt-2"
                               [for]="currentApartment.id + '-' + category.id + '-quantity-rate'"
                             >
-                              Enter as count × rate
+                              <input
+                                class="check"
+                                type="checkbox"
+                                [id]="currentApartment.id + '-' + category.id + '-quantity-rate'"
+                                [ngModel]="isQuantityRateCategory(category)"
+                                (ngModelChange)="updateUseQuantityRate(category.id, $event)"
+                                [ngModelOptions]="{ standalone: true }"
+                              />
+                              <span class="small">Enter as count × rate</span>
                             </label>
-                          </div>
-                        }
+                          }
+                        </div>
                       </div>
-                    </div>
-                  } @empty {
-                    <p class="small fg-secondary mb-0">No expenses in this group yet.</p>
-                  }
+                    } @empty {
+                      <p class="small fg-secondary mb-0">No expenses in this group yet.</p>
+                    }
+                  </div>
                 </div>
               </section>
             }
@@ -495,7 +529,9 @@
           </div>
         </section>
 
-        <section class="card editor-card mb-3" aria-labelledby="ownership-heading">
+        <div class="settings-section-divider" aria-hidden="true"></div>
+
+        <section class="card editor-card ownership-card mb-3" aria-labelledby="ownership-heading">
           <div class="card-body">
             <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
               <h2 id="ownership-heading" class="section-heading-row mb-0">
@@ -509,24 +545,21 @@
                   (click)="openDirectInviteForm()"
                 >
                   <i class="bi bi-envelope-plus" aria-hidden="true"></i>
-                  Transfer directly by email
+                  Transfer by email
                 </button>
               }
             </div>
             <p class="small fg-secondary mb-3 owner-summary">
-              Current admin:
+              Admin:
               <strong>{{ currentApartment.adminName || currentApartment.adminEmail || currentApartment.adminUid || 'Unassigned' }}</strong>
-              @if (currentApartment.adminEmail) {
+              @if (currentApartment.adminName && currentApartment.adminEmail) {
                 <span class="owner-email">({{ currentApartment.adminEmail }})</span>
               }
             </p>
 
-            <h3 class="h6 mb-2">Pending access requests (Recommended workflow)</h3>
-            <p class="small fg-secondary mb-2">
-              The new administrator signs in with Google on the apartment page and clicks <strong>Request Admin Access</strong>.
-            </p>
+            <h3 class="h6 mb-2">Pending requests</h3>
             @if (pendingOwnershipRequests().length === 0) {
-              <p class="small fg-secondary mb-3">No pending ownership transfer requests.</p>
+              <p class="small fg-secondary mb-3">No pending requests.</p>
             } @else {
               <div class="request-list mb-3">
                 @for (req of pendingOwnershipRequests(); track req.id) {
@@ -536,8 +569,7 @@
                       <span class="request-email">{{ req.requesterEmail }}</span>
                       <span class="request-time">
                         <i class="bi bi-clock" aria-hidden="true"></i>
-                        Requested {{ formatTimestamp(req.createdAt) }}
-                        · Status: {{ req.status }}
+                        {{ formatTimestamp(req.createdAt) }}
                       </span>
                     </div>
                     <div class="request-actions">
@@ -564,33 +596,17 @@
             }
 
             @if (showDirectInviteForm()) {
-              <div class="border rounded p-3 mb-3 bg-body-tertiary">
-                <div class="d-flex justify-content-between align-items-center mb-2">
-                  <h3 class="h6 mb-0">Transfer directly by email</h3>
-                  <button
-                    type="button"
-                    class="btn btn-outline theme-secondary btn-sm"
-                    (click)="closeDirectInviteForm()"
-                  >
-                    Close
-                  </button>
-                </div>
-                <div class="alert alert-warning small mb-3" role="alert">
-                  <strong>Ownership transfer warning</strong>
-                  <p class="mb-2 mt-1">
-                    You are inviting another person to become the administrator of this apartment.
+              <div class="invite-form-panel mb-3">
+                <h3 class="h6 mb-2">Transfer directly by email</h3>
+                <div class="transfer-warning-box mb-3" role="alert">
+                  <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+                  <p class="mb-0">
+                    Double-check the recipient’s Google email. Your admin access transfers only after they sign in with that exact account and accept.
                   </p>
-                  <ul class="mb-0 ps-3">
-                    <li>Verify the Gmail address carefully.</li>
-                    <li>The recipient must sign in using the exact same Google account.</li>
-                    <li>If the email address is incorrect, the intended person will not receive access.</li>
-                    <li>Recovering access may require contacting support.</li>
-                    <li>Your administrator access will be removed only after the recipient successfully accepts the invitation.</li>
-                  </ul>
                 </div>
-                <form (ngSubmit)="submitDirectEmailInvite()" class="d-grid gap-2">
+                <form (ngSubmit)="submitDirectEmailInvite()" class="d-grid gap-3">
                   <div>
-                    <label class="form-label small mb-1" for="invite-email-input">Recipient Gmail / email address</label>
+                    <label class="form-label small mb-1" for="invite-email-input">Recipient Google email</label>
                     <input
                       id="invite-email-input"
                       name="inviteEmail"
@@ -598,16 +614,14 @@
                       class="form-control"
                       [(ngModel)]="inviteEmail"
                       placeholder="name@gmail.com"
+                      autocomplete="email"
                       required
                     />
-                    <div class="form-text">
-                      The recipient must sign in with this exact Google account. Ownership will not transfer until they accept the invitation.
-                    </div>
                     @if (inviteEmailError()) {
-                      <div class="text-danger small mt-1">{{ inviteEmailError() }}</div>
+                      <div class="text-danger small mt-1" role="alert">{{ inviteEmailError() }}</div>
                     }
                   </div>
-                  <div class="form-field mt-1">
+                  <label class="invite-confirm-check" for="invite-confirm-checkbox">
                     <input
                       id="invite-confirm-checkbox"
                       name="inviteConfirmed"
@@ -615,21 +629,19 @@
                       class="check"
                       [(ngModel)]="inviteConfirmed"
                     />
-                    <label class="small ms-1" for="invite-confirm-checkbox">
-                      I have verified this email address and understand my access will be removed after the recipient accepts.
-                    </label>
-                  </div>
-                  <div class="d-flex justify-content-end gap-2 mt-1">
+                    <span class="small">I verified this email and understand my access will be removed once accepted.</span>
+                  </label>
+                  <div class="invite-form-actions">
                     <button
                       type="button"
-                      class="btn btn-outline theme-secondary btn-sm"
+                      class="btn btn-outline theme-secondary"
                       (click)="closeDirectInviteForm()"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
-                      class="btn btn-solid theme-primary btn-sm"
+                      class="btn btn-solid theme-primary"
                       [disabled]="saving() || !inviteConfirmed"
                     >
                       {{ saving() ? 'Sending…' : 'Create invitation' }}
@@ -692,12 +704,29 @@
           </div>
         </section>
 
-        <section class="card editor-card mb-3" aria-labelledby="audit-heading">
-          <div class="card-body">
-            <h2 id="audit-heading" class="section-heading-row">
-              <span class="section-icon"><i class="bi bi-clock-history" aria-hidden="true"></i></span>
-              <span>Audit history</span>
-            </h2>
+        <dialog
+          #auditDialog
+          class="ff-modal ff-modal-wide ff-modal-fullscreen-mobile"
+          aria-labelledby="audit-modal-title"
+          closedby="any"
+        >
+          <div class="ff-modal-header">
+            <div>
+              <h1 id="audit-modal-title" class="ff-modal-title">Audit history</h1>
+              <p class="ff-modal-subtitle">
+                {{ currentApartment.name }} · {{ auditLogs().length }} recorded entries
+              </p>
+            </div>
+            <button
+              type="button"
+              class="icon-button ff-modal-close"
+              aria-label="Close audit history"
+              (click)="closeAuditModal()"
+            >
+              <i class="bi bi-x-lg" aria-hidden="true"></i>
+            </button>
+          </div>
+          <div class="ff-modal-body">
             <p class="small fg-secondary mb-3">
               Administrative and financial changes recorded for this apartment.
               Note: without a backend server, client-generated audit records are not fully tamper-proof.
@@ -711,8 +740,9 @@
                     <div class="audit-main">
                       <span class="audit-action">{{ log.description || log.action }}</span>
                       <span
-                        class="audit-role-badge"
-                        [class.super]="log.actorRole === 'super-admin'"
+                        class="ff-status-pill"
+                        [class.ff-status-pill-info]="log.actorRole === 'super-admin'"
+                        [class.ff-status-pill-active]="log.actorRole !== 'super-admin'"
                       >
                         {{ log.actorRole }}
                       </span>
@@ -732,7 +762,12 @@
               </ul>
             }
           </div>
-        </section>
+          <div class="ff-modal-footer">
+            <button type="button" class="btn btn-outline theme-secondary" (click)="closeAuditModal()">
+              Close
+            </button>
+          </div>
+        </dialog>
 
         @if (permissions.isSuperAdmin()) {
           <section class="card editor-card danger-zone-card">

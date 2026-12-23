@@ -72,9 +72,9 @@
               </td>
               <td>
                 <span
-                  class="badge rounded-pill"
-                  [class.theme-success]="bill().paid?.[house.id]"
-                  [class.theme-warning]="!bill().paid?.[house.id]"
+                  class="ff-status-pill"
+                  [class.ff-status-pill-active]="bill().paid?.[house.id]"
+                  [class.ff-status-pill-suspended]="!bill().paid?.[house.id]"
                 >
                   {{ bill().paid?.[house.id] ? 'Paid' : 'Unpaid' }}
                 </span>
@@ -116,7 +116,7 @@
                 {{ meterGroup.label }} readings by flat
               </h3>
             </div>
-            <span class="badge theme-secondary">{{ meterGroup.unitLabel }}</span>
+            <span class="ff-status-pill ff-status-pill-info">{{ meterGroup.unitLabel }}</span>
           </div>
           <div class="table-responsive meter-summary-table-wrap" tabindex="0" role="region" [attr.aria-label]="meterGroup.label + ' readings by flat'">
             <table class="table table-sm align-middle mb-0 meter-summary-table">
