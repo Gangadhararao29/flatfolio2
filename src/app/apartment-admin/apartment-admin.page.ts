@@ -1,4 +1,4 @@
-import { Component, computed, inject, OnInit, signal, viewChild } from '@angular/core';
+import { Component, computed, ElementRef, inject, OnInit, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Timestamp } from 'firebase/firestore';
@@ -97,6 +97,7 @@ export class ApartmentAdminPage implements OnInit {
   protected inviteConfirmed = false;
   protected readonly inviteEmailError = signal('');
   protected readonly auditLogs = signal<AuditLog[]>([]);
+  protected readonly expandedGroups = signal<Set<string>>(new Set());
   protected readonly unauthorized = signal(false);
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
@@ -129,6 +130,7 @@ export class ApartmentAdminPage implements OnInit {
   protected generateAcrossFloors = true;
 
   private readonly confirmDialog = viewChild(ConfirmDialogComponent);
+  private readonly auditDialogRef = viewChild<ElementRef<HTMLDialogElement>>('auditDialog');
 
   constructor(
     private readonly route: ActivatedRoute,
@@ -415,11 +417,40 @@ export class ApartmentAdminPage implements OnInit {
     this.billingDirty.set(true);
   }
 
+  protected openAuditModal(): void {
+    const dialog = this.auditDialogRef()?.nativeElement;
+    if (dialog && !dialog.open) {
+      dialog.showModal();
+    }
+  }
+
+  protected closeAuditModal(): void {
+    this.auditDialogRef()?.nativeElement.close();
+  }
+
+  protected toggleGroupCollapsed(groupId: string): void {
+    this.expandedGroups.update((current) => {
+      const next = new Set(current);
+      if (next.has(groupId)) {
+        next.delete(groupId);
+      } else {
+        next.add(groupId);
+      }
+      return next;
+    });
+  }
+
+  protected isGroupExpanded(groupId: string): boolean {
+    return this.expandedGroups().has(groupId);
+  }
+
   protected addGroup(): void {
+    const newId = crypto.randomUUID();
     this.groups.update((groups) => [
       ...groups,
-      { id: crypto.randomUUID(), label: '', allocation: 'equal' },
+      { id: newId, label: '', allocation: 'equal' },
     ]);
+    this.expandedGroups.update((current) => new Set(current).add(newId));
     this.billingDirty.set(true);
   }
 
@@ -458,6 +489,7 @@ export class ApartmentAdminPage implements OnInit {
         usageUnit: '',
       },
     ]);
+    this.expandedGroups.update((current) => new Set(current).add(groupId));
     this.billingDirty.set(true);
   }
 

@@ -323,6 +323,43 @@ export class DataService {
     await batch.commit();
   }
 
+  async assignApartmentToSuperAdmin(apartment: Apartment): Promise<void> {
+    const user = this.requireSignedInUser();
+    if (!this.permissions.isSuperAdmin(user.uid)) {
+      throw new Error('Only Super Admin can assign apartment ownership to themselves.');
+    }
+    if (apartment.adminUid === user.uid) {
+      return;
+    }
+    const adminEmail = normalizeEmail(user.email ?? '');
+    const adminName = user.displayName ?? adminEmail;
+    const batch = writeBatch(firestoreDb);
+    batch.update(doc(firestoreDb, 'apartments', apartment.id), {
+      adminUid: user.uid,
+      adminEmail,
+      adminName,
+      updatedAt: serverTimestamp(),
+      lastOwnershipTransfer: {
+        type: 'super-admin-recovery',
+        id: user.uid,
+      },
+    });
+    this.addAuditLogToBatch(batch, apartment.id, {
+      actorRole: 'super-admin',
+      action: 'ownership_transferred',
+      entityType: 'apartment',
+      entityId: apartment.id,
+      description: `Super Admin assigned ownership to ${adminEmail || user.uid}`,
+      changes: {
+        fromAdminUid: apartment.adminUid,
+        fromAdminEmail: apartment.adminEmail,
+        toAdminUid: user.uid,
+        toAdminEmail: adminEmail,
+      },
+    });
+    await batch.commit();
+  }
+
   async saveMonth(apartment: Apartment, bill: MonthlyBill, isNewBill: boolean): Promise<void> {
     const role = this.requireActorRole(apartment);
     const { proofId: _proofId, proofNonce: _proofNonce, ...cleanBill } = bill;
@@ -639,8 +676,12 @@ export class DataService {
     if (!isValidEmailFormat(invitedEmail)) {
       throw new Error('Enter a valid email address.');
     }
-    if (user.email && normalizeEmail(user.email) === invitedEmail) {
-      throw new Error('You cannot invite your own current email address.');
+    if (
+      apartment.adminUid === user.uid
+      && user.email
+      && normalizeEmail(user.email) === invitedEmail
+    ) {
+      throw new Error('You are already the administrator of this apartment.');
     }
 
     const existingSnap = await getDocs(

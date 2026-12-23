@@ -39,34 +39,43 @@
     }
 
     @if (loading()) {
-      <div class="card surface-card p-4 mt-3" role="status">
-        <span class="fg-secondary">Loading Apartment Fund…</span>
+      <div class="d-grid gap-3 mt-3" role="status" aria-label="Loading Apartment Fund">
+        <span class="visually-hidden">Loading Apartment Fund…</span>
+        <div class="card surface-card p-3">
+          <div class="ff-skeleton mb-2" style="width: 35%; height: 1rem"></div>
+          <div class="ff-skeleton" style="width: 55%; height: 1.6rem"></div>
+        </div>
+        <div class="card surface-card p-3">
+          <div class="ff-skeleton mb-3" style="width: 100%; height: 3.5rem"></div>
+          <div class="ff-skeleton mb-2" style="width: 100%; height: 2.25rem"></div>
+          <div class="ff-skeleton" style="width: 100%; height: 2.25rem"></div>
+        </div>
       </div>
     } @else if (apartment(); as apt) {
       @if (isSuperAdminMode()) {
-        <div class="super-admin-banner" role="status">
+        <p class="ff-eyebrow d-flex align-items-center gap-1 mt-2 mb-0" role="status">
           <i class="bi bi-shield-fill-check" aria-hidden="true"></i>
-          <span>Super Admin editing mode — viewing <strong>{{ apt.name }}</strong></span>
-        </div>
+          <span>Super Admin editing mode</span>
+        </p>
       }
 
       @if (apt.status !== 'active') {
-        <div class="status-banner" role="status">
+        <div class="alert theme-warning d-flex align-items-center gap-2 mt-2 mb-0" role="status">
           <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
           <span>This apartment is <strong>{{ apt.status }}</strong>. Public view remains available.</span>
         </div>
       }
 
-      <section class="card fund-card fund-hero">
+      <section class="card surface-card fund-hero">
         <div class="card-body">
           <div class="fund-hero-row">
-            <span class="fund-hero-icon" aria-hidden="true">
+            <span class="ff-section-icon fund-hero-icon" aria-hidden="true">
               <i class="bi bi-piggy-bank"></i>
             </span>
             <div class="min-w-0 flex-grow-1">
-              <p class="eyebrow">APARTMENT FUND</p>
+              <p class="ff-eyebrow">APARTMENT FUND</p>
               <h1>{{ apt.name }}</h1>
-              <p class="fund-subtitle">Yearly reserve fund · separate from monthly bills</p>
+              <p class="fund-subtitle">Yearly reserve ledger · separate from monthly bills</p>
             </div>
           </div>
 
@@ -90,12 +99,12 @@
               }
               @if (canEdit()) {
                 <button
-                  class="btn btn-outline theme-secondary btn-sm compact-action-btn ms-auto flex-shrink-0"
+                  class="ff-btn-secondary ff-btn-sm add-year-btn flex-shrink-0"
                   type="button"
                   (click)="openAddYearForm()"
                 >
                   <i class="bi bi-plus-lg" aria-hidden="true"></i>
-                  <span>Year</span>
+                  <span>Add year</span>
                 </button>
               }
             </div>
@@ -104,23 +113,24 @@
       </section>
 
       @if (showYearForm() && canEdit()) {
-        <section class="card fund-card">
+        <section class="card surface-card fund-card">
           <div class="card-body">
-            <h2 class="h6 mb-2">{{ isEditingYear ? 'Update fund total' : 'Create yearly fund' }}</h2>
+            <h2 class="h6 mb-3">{{ isEditingYear ? 'Update fund total' : 'Create yearly fund' }}</h2>
             <form class="row g-2 align-items-end" (ngSubmit)="saveYear()">
-              <div class="col-12 col-sm-4">
+              <div class="col-12 sm:col-4">
                 <label class="form-label small" for="fund-year-input">Year</label>
                 <input
                   id="fund-year-input"
                   name="year"
                   type="number"
+                  inputmode="numeric"
                   class="form-control"
                   [(ngModel)]="yearInput"
                   [readonly]="isEditingYear"
                   required
                 />
               </div>
-              <div class="col-12 col-sm-5">
+              <div class="col-12 sm:col-5">
                 <label class="form-label small" for="fund-total-input">Total fund (₹)</label>
                 <input
                   id="fund-total-input"
@@ -129,16 +139,16 @@
                   inputmode="decimal"
                   class="form-control"
                   [(ngModel)]="totalFundInput"
-                  placeholder="e.g. 50000"
+                  placeholder="Enter amount"
                   required
                 />
               </div>
-              <div class="col-12 col-sm-3 d-flex gap-2">
-                <button class="btn btn-solid theme-primary flex-grow-1" type="submit" [disabled]="saving()">
-                  Save
-                </button>
+              <div class="col-12 sm:col-3 form-actions-row">
                 <button class="btn btn-outline theme-secondary" type="button" (click)="showYearForm.set(false)">
                   Cancel
+                </button>
+                <button class="btn btn-solid theme-primary" type="submit" [disabled]="saving()">
+                  Save
                 </button>
               </div>
             </form>
@@ -147,28 +157,108 @@
       }
 
       @if (selectedYear(); as currentYear) {
-        <section class="card fund-card fund-ledger">
+        <section class="surface-card fund-summary-strip" aria-label="Fund balance summary">
+          <div class="summary-item">
+            <div class="summary-label-row">
+              <span class="summary-label">Total</span>
+              @if (canEdit()) {
+                <button
+                  type="button"
+                  class="icon-button edit-total-btn"
+                  (click)="openEditYearForm()"
+                  title="Edit total fund amount"
+                  aria-label="Edit total fund amount"
+                >
+                  <i class="bi bi-pencil" aria-hidden="true"></i>
+                </button>
+              }
+            </div>
+            <strong class="summary-value">{{ formatPaise(currentYear.totalAmountPaise) }}</strong>
+          </div>
+
+          <div class="summary-divider" aria-hidden="true"></div>
+
+          <div class="summary-item summary-item-end">
+            <span class="summary-label">Remaining</span>
+            <strong class="summary-value summary-value-remaining" [class.negative]="remainingPaise() < 0">
+              {{ formatPaise(remainingPaise()) }}
+            </strong>
+          </div>
+        </section>
+
+        <section class="card surface-card fund-card fund-ledger">
           <div class="card-body">
-            <div class="ledger-summary-row">
-              <div class="d-inline-flex align-items-center">
-                <span class="ledger-label">Total Fund</span>
-                @if (canEdit()) {
-                  <button
-                    type="button"
-                    class="edit-total-btn"
-                    (click)="openEditYearForm()"
-                    title="Edit total fund amount"
-                    aria-label="Edit total fund amount"
-                  >
-                    <i class="bi bi-pencil" aria-hidden="true"></i>
-                  </button>
-                }
+            <div class="ledger-header">
+              <div>
+                <p class="ff-eyebrow">TRANSACTIONS</p>
+                <h2 class="ledger-title">Fund charges</h2>
               </div>
-              <strong class="ledger-total">{{ formatPaise(currentYear.totalAmountPaise) }}</strong>
+              @if (canEdit() && !showChargeForm()) {
+                <button
+                  type="button"
+                  class="btn btn-solid theme-primary btn-sm add-charge-btn"
+                  (click)="openAddChargeForm()"
+                >
+                  <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                  <span>Add charge</span>
+                </button>
+              }
             </div>
 
+            @if (showChargeForm() && canEdit()) {
+              <form class="charge-form row g-2 align-items-end mb-3" (ngSubmit)="saveCharge()">
+                <div class="col-12 sm:col-3">
+                  <label class="form-label small" for="charge-date">Date</label>
+                  <input
+                    id="charge-date"
+                    name="chargeDate"
+                    type="date"
+                    class="form-control"
+                    [(ngModel)]="chargeDateInput"
+                    required
+                  />
+                </div>
+                <div class="col-12 sm:col-5">
+                  <label class="form-label small" for="charge-summary">Label</label>
+                  <input
+                    id="charge-summary"
+                    name="chargeSummary"
+                    type="text"
+                    class="form-control"
+                    [(ngModel)]="chargeSummaryInput"
+                    placeholder="Enter label"
+                    required
+                  />
+                </div>
+                <div class="col-12 sm:col-4">
+                  <label class="form-label small" for="charge-amount">Amount (₹)</label>
+                  <input
+                    id="charge-amount"
+                    name="chargeAmount"
+                    type="text"
+                    inputmode="decimal"
+                    class="form-control"
+                    [(ngModel)]="chargeAmountInput"
+                    placeholder="Enter amount"
+                    required
+                  />
+                </div>
+                <div class="col-12 form-actions-end mt-2">
+                  <button class="btn btn-outline theme-secondary" type="button" (click)="cancelChargeForm()">
+                    Cancel
+                  </button>
+                  <button class="btn btn-solid theme-primary" type="submit" [disabled]="saving()">
+                    {{ editingChargeId() ? 'Update charge' : 'Save charge' }}
+                  </button>
+                </div>
+              </form>
+            }
+
             @if (charges().length === 0) {
-              <p class="small fg-secondary py-2 mb-0">No charges recorded yet.</p>
+              <div class="empty-ledger">
+                <i class="bi bi-journal-text" aria-hidden="true"></i>
+                <p class="mb-0">No charges recorded for {{ currentYear.year }} yet.</p>
+              </div>
             } @else {
               <ul class="charge-list list-unstyled mb-0">
                 @for (charge of charges(); track charge.id) {
@@ -180,7 +270,7 @@
                       <span class="charge-actions">
                         <button
                           type="button"
-                          class="icon-btn"
+                          class="charge-icon-btn"
                           (click)="openEditChargeForm(charge)"
                           [attr.aria-label]="'Edit ' + charge.summary"
                           title="Edit"
@@ -189,7 +279,7 @@
                         </button>
                         <button
                           type="button"
-                          class="icon-btn danger"
+                          class="charge-icon-btn danger"
                           (click)="requestDeleteCharge(charge)"
                           [attr.aria-label]="'Delete ' + charge.summary"
                           title="Delete"
@@ -203,88 +293,25 @@
               </ul>
             }
 
-            @if (showChargeForm() && canEdit()) {
-              <form class="charge-form row g-2 align-items-end my-2" (ngSubmit)="saveCharge()">
-                <div class="col-12 col-sm-3">
-                  <label class="form-label small" for="charge-date">Date</label>
-                  <input
-                    id="charge-date"
-                    name="chargeDate"
-                    type="date"
-                    class="form-control"
-                    [(ngModel)]="chargeDateInput"
-                    required
-                  />
-                </div>
-                <div class="col-12 col-sm-5">
-                  <label class="form-label small" for="charge-summary">Summary</label>
-                  <input
-                    id="charge-summary"
-                    name="chargeSummary"
-                    type="text"
-                    class="form-control"
-                    [(ngModel)]="chargeSummaryInput"
-                    placeholder="e.g. Sewage cleanup"
-                    required
-                  />
-                </div>
-                <div class="col-12 col-sm-4">
-                  <label class="form-label small" for="charge-amount">Amount (₹)</label>
-                  <input
-                    id="charge-amount"
-                    name="chargeAmount"
-                    type="text"
-                    inputmode="decimal"
-                    class="form-control"
-                    [(ngModel)]="chargeAmountInput"
-                    placeholder="e.g. 2500"
-                    required
-                  />
-                </div>
-                <div class="col-12 d-flex justify-content-end gap-2 mt-2">
-                  <button class="btn btn-outline theme-secondary btn-sm compact-action-btn" type="button" (click)="cancelChargeForm()">
-                    Cancel
-                  </button>
-                  <button class="btn btn-solid theme-primary btn-sm compact-action-btn" type="submit" [disabled]="saving()">
-                    {{ editingChargeId() ? 'Update charge' : 'Save charge' }}
-                  </button>
-                </div>
-              </form>
-            } @else if (canEdit()) {
-              <div class="add-charge-row">
-                <button
-                  type="button"
-                  class="btn btn-solid theme-primary btn-sm compact-action-btn"
-                  (click)="openAddChargeForm()"
-                >
-                  <i class="bi bi-plus-lg" aria-hidden="true"></i>
-                  <span>Add charge</span>
-                </button>
-              </div>
-            }
-
-            <div class="ledger-remaining-row">
-              <span class="ledger-label">Remaining</span>
-              <strong
-                class="ledger-remaining"
-                [class.negative]="remainingPaise() < 0"
-              >
+            <div class="ledger-footer">
+              <span>Remaining</span>
+              <strong class="ledger-remaining" [class.negative]="remainingPaise() < 0">
                 {{ formatPaise(remainingPaise()) }}
               </strong>
             </div>
           </div>
         </section>
       } @else {
-        <section class="card fund-card">
-          <div class="card-body text-center py-4">
-            <p class="small fg-secondary mb-2">No yearly Apartment Fund has been created yet.</p>
-            @if (canEdit()) {
-              <button class="btn btn-solid theme-primary" type="button" (click)="openAddYearForm()">
-                <i class="bi bi-plus-lg" aria-hidden="true"></i>
-                Create {{ yearInput }} Fund
-              </button>
-            }
-          </div>
+        <section class="ff-empty-state mt-3">
+          <span class="ff-empty-icon"><i class="bi bi-piggy-bank" aria-hidden="true"></i></span>
+          <h2>No yearly fund yet</h2>
+          <p>Create a yearly reserve fund to track annual deposits and major apartment expenses.</p>
+          @if (canEdit()) {
+            <button class="btn btn-solid theme-primary" type="button" (click)="openAddYearForm()">
+              <i class="bi bi-plus-lg" aria-hidden="true"></i>
+              Create {{ yearInput }} Fund
+            </button>
+          }
         </section>
       }
     }

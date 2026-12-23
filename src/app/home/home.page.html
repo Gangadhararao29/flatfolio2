@@ -23,12 +23,9 @@
           </p>
 
           <div class="hero-actions">
-            <a class="btn-hero-secondary" href="#features">
-              <span>Explore features</span>
-              <i class="bi bi-arrow-down-right" aria-hidden="true"></i>
-            </a>
-            <a class="btn-hero-primary" routerLink="/rCb5gkFF5cLcWC6hgWR8">
-              <span>Try app</span>
+            <a class="btn-hero-demo" routerLink="/Kuf9ARHdAqvcQX1E4Yrw">
+              <i class="bi bi-play-circle" aria-hidden="true"></i>
+              <span>View demo</span>
               <i class="bi bi-arrow-right" aria-hidden="true"></i>
             </a>
           </div>
@@ -89,7 +86,7 @@
           </search>
 
           @if (recentApartmentsError()) {
-            <p class="alert alert-warning mt-3 mb-0" role="status">{{ recentApartmentsError() }}</p>
+            <p class="alert theme-warning mt-3 mb-0" role="status">{{ recentApartmentsError() }}</p>
           }
           @if (recentApartments().length > 0) {
             <section class="recent-section" aria-labelledby="recent-apartments-heading">
@@ -109,7 +106,7 @@
                         <strong class="recent-card-title">{{ apartment.name }}</strong>
                         <span class="recent-card-meta d-flex flex-wrap">
                           @if (apartment.location) {
-                            <span>{{ apartment.location }}</span>
+                            <span><i class="bi bi-geo-alt" aria-hidden="true"></i> {{ apartment.location }}</span>
                           }
                           @if (apartment.flatCount !== undefined) {
                             <span>{{ apartment.flatCount }} flats</span>

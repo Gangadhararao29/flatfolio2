@@ -1,4 +1,4 @@
-import { Component, computed, inject, OnInit, signal, viewChild } from '@angular/core';
+import { Component, computed, ElementRef, inject, OnInit, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Timestamp } from 'firebase/firestore';
@@ -56,6 +56,9 @@ export class SuperAdminPage implements OnInit {
   protected readonly activeApartments = computed(() =>
     this.rows().filter((r) => r.apartment.status === 'active').length,
   );
+  protected readonly archivedApartments = computed(() =>
+    this.rows().filter((r) => r.apartment.status === 'archived').length,
+  );
   protected readonly suspendedApartments = computed(() =>
     this.rows().filter((r) => r.apartment.status === 'suspended').length,
   );
@@ -65,12 +68,7 @@ export class SuperAdminPage implements OnInit {
   protected readonly totalPendingInvitations = computed(() =>
     this.rows().reduce((sum, r) => sum + r.pendingInvitations.length, 0),
   );
-  protected readonly totalFlats = computed(() =>
-    this.rows().reduce((sum, r) => sum + r.apartment.houses.length, 0),
-  );
-  protected readonly totalFundPaise = computed(() =>
-    this.rows().reduce((sum, r) => sum + r.latestFundTotalPaise, 0),
-  );
+  protected readonly transferEmailError = signal('');
 
   protected readonly filteredRows = computed(() => {
     const term = this.searchTerm().trim().toLowerCase();
@@ -88,6 +86,8 @@ export class SuperAdminPage implements OnInit {
   });
 
   private readonly confirmDialog = viewChild(ConfirmDialogComponent);
+  private readonly auditDialogRef = viewChild<ElementRef<HTMLDialogElement>>('auditDialog');
+  private readonly transferDialogRef = viewChild<ElementRef<HTMLDialogElement>>('transferDialog');
 
   ngOnInit(): void {
     void this.loadDashboard();
@@ -134,18 +134,76 @@ export class SuperAdminPage implements OnInit {
     this.transferTarget.set(apartment);
     this.inviteEmail = '';
     this.inviteConfirmed = false;
+    this.transferEmailError.set('');
+    queueMicrotask(() => {
+      const dialog = this.transferDialogRef()?.nativeElement;
+      if (dialog && !dialog.open) {
+        dialog.showModal();
+      }
+    });
   }
 
   protected closeTransferDialog(): void {
+    this.transferDialogRef()?.nativeElement.close();
     this.transferTarget.set(null);
+    this.transferEmailError.set('');
   }
 
   protected openDetails(row: ApartmentRow): void {
     this.detailsRow.set(row);
+    queueMicrotask(() => {
+      const dialog = this.auditDialogRef()?.nativeElement;
+      if (dialog && !dialog.open) {
+        dialog.showModal();
+      }
+    });
   }
 
   protected closeDetails(): void {
+    this.auditDialogRef()?.nativeElement.close();
     this.detailsRow.set(null);
+  }
+
+  protected hasActiveFilters(): boolean {
+    return Boolean(this.searchTerm().trim()) || this.statusFilter() !== 'all';
+  }
+
+  protected clearFilters(): void {
+    this.searchTerm.set('');
+    this.statusFilter.set('all');
+  }
+
+  protected closeActionMenu(event: Event): void {
+    const el = (event.target as HTMLElement | null)?.closest('details');
+    if (el) {
+      el.removeAttribute('open');
+    }
+  }
+
+  protected requestAssignToSelf(apartment: Apartment): void {
+    if (!this.permissions.isSuperAdmin()) {
+      return;
+    }
+    this.closeTransferDialog();
+    this.pendingConfirm.set({
+      title: `Assign ${apartment.name} to yourself?`,
+      message: 'This immediately replaces the current administrator with your Super Admin account.',
+      confirmLabel: 'Assign to me',
+      destructive: true,
+      action: async () => {
+        this.saving.set(true);
+        try {
+          await this.data.assignApartmentToSuperAdmin(apartment);
+          this.notice.set(`Assigned ownership of ${apartment.name} to your account.`);
+          await this.loadDashboard();
+        } catch (err) {
+          this.showError('Could not assign ownership to yourself.', err);
+        } finally {
+          this.saving.set(false);
+        }
+      },
+    });
+    queueMicrotask(() => this.confirmDialog()?.open());
   }
 
   protected async submitInviteTransfer(): Promise<void> {
@@ -155,18 +213,19 @@ export class SuperAdminPage implements OnInit {
     }
     const email = normalizeEmail(this.inviteEmail);
     if (!isValidEmailFormat(email)) {
-      this.error.set('Enter a valid Gmail/email address.');
+      this.transferEmailError.set('Enter a valid Gmail/email address.');
       return;
     }
     if (!this.inviteConfirmed) {
-      this.error.set('Please confirm the ownership transfer warning before creating the invitation.');
+      this.transferEmailError.set('Please confirm the ownership transfer warning before creating the invitation.');
       return;
     }
+    this.transferEmailError.set('');
     this.saving.set(true);
     this.error.set('');
     try {
       await this.data.createOwnershipInvitation(apartment, email);
-      this.transferTarget.set(null);
+      this.closeTransferDialog();
       this.notice.set(`Direct ownership invitation created for ${email}. Ownership transfers only after recipient acceptance.`);
       await this.loadDashboard();
     } catch (err) {

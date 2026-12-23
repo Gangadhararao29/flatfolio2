@@ -46,8 +46,9 @@ describe('HomePage', () => {
     expect(el.querySelector('h1')?.textContent).toContain('Good neighbours deserve');
     expect(el.querySelectorAll('app-site-header .header-actions a')).toHaveLength(1);
     expect(el.querySelector('app-site-header a.admin-link')?.getAttribute('href')).toBe('/admin');
-    expect(el.querySelector('a.btn-hero-primary')?.getAttribute('href')).toBe('/rCb5gkFF5cLcWC6hgWR8');
-    expect(el.querySelector('a.btn-hero-secondary')?.getAttribute('href')).toBe('#features');
+    expect(el.querySelector('a.btn-hero-demo')?.getAttribute('href')).toBe('/rCb5gkFF5cLcWC6hgWR8');
+    expect(el.querySelector('a.btn-hero-demo')?.textContent).toContain('View demo');
+    expect(el.querySelector('a.btn-hero-secondary')).toBeNull();
     expect(el.querySelector('input#apartment-lookup')).toBeTruthy();
     expect(el.querySelector('.preview-card')?.textContent).toContain('Maple Residency');
     expect(el.querySelectorAll('.feature-card')).toHaveLength(4);

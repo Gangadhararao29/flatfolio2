@@ -172,6 +172,7 @@ export class ApartmentPage implements OnInit, OnDestroy {
   protected readonly error = signal('');
   protected readonly notice = signal('');
   protected readonly showGroupDetails = signal(false);
+  protected readonly showMeterReadings = signal(false);
   protected readonly expandedMeterHelp = signal(new Set<string>());
   protected readonly expandedMonthHelp = signal(false);
   protected readonly pinnedFlatId = signal('');
@@ -232,6 +233,7 @@ export class ApartmentPage implements OnInit, OnDestroy {
     this.liveCategoryPreview(category);
 
   private readonly confirmDialog = viewChild(ConfirmDialogComponent);
+  private readonly nonAdminDialogRef = viewChild<ElementRef<HTMLDialogElement>>('nonAdminDialog');
   private readonly monthScrollRef = viewChild<ElementRef<HTMLElement>>('monthScroll');
   private routeSubscription?: Subscription;
   private authSubscription?: () => void;
@@ -460,7 +462,7 @@ export class ApartmentPage implements OnInit, OnDestroy {
           this.refreshInvitationState(apt.id, credential.user),
         ]);
         if (!this.activeInvitation()) {
-          this.showNonAdminModal.set(true);
+          this.openNonAdminModal();
         }
       }
     } catch (error) {
@@ -480,7 +482,25 @@ export class ApartmentPage implements OnInit, OnDestroy {
       return;
     }
     await this.refreshMyPendingRequest(apt.id, this.currentUser()!.uid);
+    this.openNonAdminModal();
+  }
+
+  protected openNonAdminModal(): void {
     this.showNonAdminModal.set(true);
+    queueMicrotask(() => {
+      const dialog = this.nonAdminDialogRef()?.nativeElement;
+      if (dialog && !dialog.open) {
+        dialog.showModal();
+      }
+    });
+  }
+
+  protected closeNonAdminModal(): void {
+    const dialog = this.nonAdminDialogRef()?.nativeElement;
+    if (dialog?.open) {
+      dialog.close();
+    }
+    this.showNonAdminModal.set(false);
   }
 
   protected async submitOwnershipRequest(): Promise<void> {
@@ -633,7 +653,7 @@ export class ApartmentPage implements OnInit, OnDestroy {
 
     if (!this.isAppAdmin()) {
       await this.refreshMyPendingRequest(apartment.id, this.currentUser()!.uid);
-      this.showNonAdminModal.set(true);
+      this.openNonAdminModal();
       return;
     }
 
@@ -1090,12 +1110,15 @@ export class ApartmentPage implements OnInit, OnDestroy {
   }
 
   protected hasGroupedDetails(bill: MonthlyBill): boolean {
-    return this.summaryGroups(bill).some((group) => group.categories.length > 1 || group.customColumns.length > 0)
-      || Object.keys(bill.meterReadings ?? {}).length > 0;
+    return this.summaryGroups(bill).some((group) => group.categories.length > 1 || group.customColumns.length > 0);
   }
 
   protected toggleGroupDetails(): void {
     this.showGroupDetails.update((showing) => !showing);
+  }
+
+  protected toggleMeterReadings(): void {
+    this.showMeterReadings.update((showing) => !showing);
   }
 
   protected toggleMeterHelp(groupKey: string): void {

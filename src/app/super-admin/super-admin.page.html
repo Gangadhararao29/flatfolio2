@@ -24,59 +24,69 @@
       />
     }
 
-    <section class="page-heading mt-3">
+    <section class="page-heading mt-2">
       <div>
-        <p class="eyebrow mb-1">
+        <p class="ff-eyebrow mb-1">
           <i class="bi bi-shield-fill-check" aria-hidden="true"></i> SUPER ADMIN
         </p>
         <h1>Platform Overview</h1>
-        <p class="small fg-secondary mb-0">
-          Manage all apartments, billing, yearly funds, statuses, and ownership transfers.
+        <p class="page-subtitle">
+          Monitor apartments, statuses, ownership requests, invitations, and audit activity.
         </p>
       </div>
     </section>
 
-    <section class="stats-grid mt-3" aria-label="Platform metrics">
-      <article class="stat-card">
+    <section class="stats-grid mt-2" aria-label="Platform metrics">
+      <article class="stat-card surface-card">
         <span class="stat-label">Total apartments</span>
         <strong class="stat-value">{{ totalApartments() }}</strong>
       </article>
-      <article class="stat-card">
+      <article class="stat-card surface-card">
         <span class="stat-label">Active</span>
-        <strong class="stat-value text-success">{{ activeApartments() }}</strong>
+        <strong class="stat-value stat-value-accent">{{ activeApartments() }}</strong>
       </article>
-      <article class="stat-card">
+      <article class="stat-card surface-card">
+        <span class="stat-label">Closed / archived</span>
+        <strong class="stat-value stat-value-muted">{{ archivedApartments() }}</strong>
+      </article>
+      <article class="stat-card surface-card">
         <span class="stat-label">Suspended</span>
-        <strong class="stat-value text-warning">{{ suspendedApartments() }}</strong>
+        <strong class="stat-value stat-value-warning">{{ suspendedApartments() }}</strong>
       </article>
-      <article class="stat-card">
+      <article class="stat-card surface-card">
         <span class="stat-label">Pending requests</span>
         <strong class="stat-value">{{ totalPendingRequests() }}</strong>
       </article>
-      <article class="stat-card">
-        <span class="stat-label">Pending invites</span>
+      <article class="stat-card surface-card">
+        <span class="stat-label">Pending invitations</span>
         <strong class="stat-value">{{ totalPendingInvitations() }}</strong>
-      </article>
-      <article class="stat-card">
-        <span class="stat-label">Total flats</span>
-        <strong class="stat-value">{{ totalFlats() }}</strong>
-      </article>
-      <article class="stat-card">
-        <span class="stat-label">Latest yearly funds</span>
-        <strong class="stat-value">{{ formatPaise(totalFundPaise()) }}</strong>
       </article>
     </section>
 
-    <div class="toolbar mt-3">
-      <input
-        type="search"
-        class="form-control search-input"
-        placeholder="Search apartment, location, ID, or admin email"
-        [ngModel]="searchTerm()"
-        (ngModelChange)="searchTerm.set($event)"
-      />
+    <div class="toolbar mt-2">
+      <label class="ff-search-field toolbar-search">
+        <i class="bi bi-search" aria-hidden="true"></i>
+        <span class="visually-hidden">Search apartments</span>
+        <input
+          type="search"
+          placeholder="Search name, location, ID, or administrator"
+          [ngModel]="searchTerm()"
+          (ngModelChange)="searchTerm.set($event)"
+        />
+        @if (searchTerm().trim()) {
+          <button
+            class="ff-search-clear"
+            type="button"
+            aria-label="Clear search"
+            (click)="searchTerm.set('')"
+          >
+            <i class="bi bi-x-lg" aria-hidden="true"></i>
+          </button>
+        }
+      </label>
+
       <select
-        class="form-control status-select"
+        class="form-control form-control-caret status-select"
         [ngModel]="statusFilter()"
         (ngModelChange)="statusFilter.set($event)"
         aria-label="Filter by status"
@@ -88,191 +98,156 @@
       </select>
     </div>
 
-    @if (transferTarget(); as target) {
-      <section class="card surface-card mt-3 transfer-card">
-        <div class="card-body">
-          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-            <h2 class="h6 mb-0">Ownership transfer — {{ target.name }}</h2>
-            <button type="button" class="btn btn-outline theme-secondary btn-sm" (click)="closeTransferDialog()">
-              Close
-            </button>
-          </div>
-          <p class="small fg-secondary mb-3">
-            Current admin: <strong>{{ target.adminName || target.adminEmail || target.adminUid || 'Unassigned' }}</strong>
-          </p>
-          <div class="alert alert-warning small mb-3" role="alert">
-            <strong>Ownership transfer warning</strong> — Enter the recipient’s Gmail address carefully.
-            The recipient must sign in using that exact verified Google account and explicitly accept the invitation before ownership transfers.
-          </div>
-          <form class="d-grid gap-2" (ngSubmit)="submitInviteTransfer()">
-            <div>
-              <label class="form-label small" for="sa-invite-email">Recipient Gmail / email address</label>
-              <input id="sa-invite-email" name="inviteEmail" type="email" class="form-control" [(ngModel)]="inviteEmail" placeholder="name@gmail.com" required />
-            </div>
-            <div class="form-field">
-              <input id="sa-invite-confirm" name="inviteConfirmed" type="checkbox" class="check" [(ngModel)]="inviteConfirmed" />
-              <label class="small ms-1" for="sa-invite-confirm">I have verified the email address carefully.</label>
-            </div>
-            <div class="d-flex justify-content-end mt-1">
-              <button type="submit" class="btn btn-solid theme-primary btn-sm" [disabled]="saving() || !inviteConfirmed">
-                Create invitation
-              </button>
-            </div>
-          </form>
-        </div>
-      </section>
-    }
-
-    @if (detailsRow(); as details) {
-      <section class="card surface-card mt-3" aria-label="Apartment details and audit history">
-        <div class="card-body">
-          <div class="d-flex justify-content-between align-items-center mb-3">
-            <div>
-              <h2 class="h6 mb-0">Details &amp; audit history — {{ details.apartment.name }}</h2>
-              <div class="small fg-secondary">
-                ID: {{ details.apartment.id }} · Status: {{ details.apartment.status }}
-              </div>
-            </div>
-            <button type="button" class="btn btn-outline theme-secondary btn-sm" (click)="closeDetails()">Close</button>
-          </div>
-          <div class="row g-3">
-            <div class="col-12 col-md-6">
-              <h3 class="h6">Pending access requests ({{ details.pendingRequests.length }})</h3>
-              @if (details.pendingRequests.length === 0) {
-                <p class="small fg-secondary mb-0">None</p>
-              } @else {
-                <ul class="small ps-3 mb-0">
-                  @for (req of details.pendingRequests; track req.id) {
-                    <li>{{ req.requesterName }} ({{ req.requesterEmail }}) — {{ formatDate(req.createdAt) }}</li>
-                  }
-                </ul>
-              }
-            </div>
-            <div class="col-12 col-md-6">
-              <h3 class="h6">Pending direct invitations ({{ details.pendingInvitations.length }})</h3>
-              @if (details.pendingInvitations.length === 0) {
-                <p class="small fg-secondary mb-0">None</p>
-              } @else {
-                <ul class="small ps-3 mb-0">
-                  @for (inv of details.pendingInvitations; track inv.id) {
-                    <li>{{ inv.invitedEmail }} — expires {{ formatDate(inv.expiresAt) }}</li>
-                  }
-                </ul>
-              }
-            </div>
-            <div class="col-12">
-              <h3 class="h6">Recent audit logs ({{ details.auditLogs.length }})</h3>
-              @if (details.auditLogs.length === 0) {
-                <p class="small fg-secondary mb-0">No audit entries recorded yet.</p>
-              } @else {
-                <ul class="small ps-3 mb-0">
-                  @for (log of details.auditLogs; track log.id) {
-                    <li>
-                      <strong>{{ log.action }}</strong> — {{ log.description || log.entityType }}
-                      <span class="fg-secondary">({{ log.actorEmail || log.actorUid }} · {{ log.actorRole }} · {{ formatDate(log.timestamp) }})</span>
-                    </li>
-                  }
-                </ul>
-              }
-            </div>
-          </div>
-        </div>
-      </section>
+    @if (!loading()) {
+      <div class="results-bar">
+        <span class="results-count">
+          Showing <strong>{{ filteredRows().length }}</strong> of <strong>{{ totalApartments() }}</strong>
+          {{ totalApartments() === 1 ? 'apartment' : 'apartments' }}
+        </span>
+        @if (hasActiveFilters()) {
+          <button type="button" class="clear-filters-btn" (click)="clearFilters()">
+            <i class="bi bi-x-circle" aria-hidden="true"></i>
+            Clear filters
+          </button>
+        }
+      </div>
     }
 
     @if (loading()) {
-      <p class="fg-secondary mt-4" role="status">Loading apartments…</p>
+      <div class="surface-card p-3 mt-2" role="status" aria-label="Loading apartments">
+        <span class="visually-hidden">Loading apartments…</span>
+        @for (item of [1, 2, 3, 4]; track item) {
+          <div class="ff-skeleton mb-2" style="height: 2.6rem"></div>
+        }
+      </div>
     } @else if (filteredRows().length === 0) {
-      <p class="fg-secondary mt-4">No apartments match your filter.</p>
+      <section class="ff-empty-state mt-2">
+        <span class="ff-empty-icon"><i class="bi bi-search" aria-hidden="true"></i></span>
+        <h2>No matching apartments</h2>
+        <p>Try adjusting your search query or status filter.</p>
+        @if (hasActiveFilters()) {
+          <button type="button" class="ff-btn-secondary" (click)="clearFilters()">
+            <i class="bi bi-x-circle" aria-hidden="true"></i>
+            Clear filters
+          </button>
+        }
+      </section>
     } @else {
-      <div class="table-wrap mt-3">
+      <div class="table-wrap surface-card mt-2" tabindex="0" role="region" aria-label="All apartments">
         <table class="sa-table">
           <thead>
             <tr>
-              <th>Apartment</th>
-              <th>Location</th>
-              <th>Admin</th>
-              <th>Created</th>
-              <th>Flats</th>
-              <th>Status</th>
-              <th>Pending</th>
-              <th>Fund</th>
-              <th>Actions</th>
+              <th scope="col">Apartment</th>
+              <th scope="col">Administrator</th>
+              <th scope="col">Status</th>
+              <th scope="col">Pending</th>
+              <th scope="col">Created</th>
+              <th scope="col" class="actions-col">Actions</th>
             </tr>
           </thead>
           <tbody>
             @for (row of filteredRows(); track row.apartment.id) {
               <tr>
                 <td data-label="Apartment">
-                  <strong>{{ row.apartment.name }}</strong>
-                  <div class="small fg-secondary font-monospace">{{ row.apartment.id }}</div>
+                  <div class="cell-primary">{{ row.apartment.name }}</div>
+                  @if (row.apartment.location) {
+                    <div class="cell-secondary">
+                      <i class="bi bi-geo-alt" aria-hidden="true"></i>
+                      {{ row.apartment.location }}
+                    </div>
+                  }
+                  <div class="cell-id">{{ row.apartment.id }}</div>
                 </td>
-                <td data-label="Location">{{ row.apartment.location || '—' }}</td>
-                <td data-label="Admin">
-                  <div>{{ row.apartment.adminName || '—' }}</div>
-                  <div class="small fg-secondary">{{ row.apartment.adminEmail || row.apartment.adminUid || 'Unassigned' }}</div>
+                <td data-label="Administrator">
+                  <div class="cell-primary">{{ row.apartment.adminName || '—' }}</div>
+                  <div class="cell-secondary">{{ row.apartment.adminEmail || row.apartment.adminUid || 'Unassigned' }}</div>
                 </td>
-                <td data-label="Created">{{ formatDate(row.apartment.createdAt) }}</td>
-                <td data-label="Flats">{{ row.apartment.houses.length }}</td>
                 <td data-label="Status">
                   <span
-                    class="status-pill"
-                    [class.active]="row.apartment.status === 'active'"
-                    [class.suspended]="row.apartment.status === 'suspended'"
-                    [class.archived]="row.apartment.status === 'archived'"
+                    class="ff-status-pill"
+                    [class.ff-status-pill-active]="row.apartment.status === 'active'"
+                    [class.ff-status-pill-suspended]="row.apartment.status === 'suspended'"
+                    [class.ff-status-pill-archived]="row.apartment.status === 'archived'"
                   >
                     {{ row.apartment.status }}
                   </span>
                 </td>
                 <td data-label="Pending">
-                  <div class="small">
+                  <div class="pending-pills">
                     @if (row.pendingRequests.length > 0) {
-                      <span class="badge rounded-pill theme-info me-1">{{ row.pendingRequests.length }} req</span>
+                      <span class="ff-status-pill ff-status-pill-info">
+                        {{ row.pendingRequests.length }} {{ row.pendingRequests.length === 1 ? 'request' : 'requests' }}
+                      </span>
                     }
                     @if (row.pendingInvitations.length > 0) {
-                      <span class="badge rounded-pill theme-warning">{{ row.pendingInvitations.length }} inv</span>
+                      <span class="ff-status-pill ff-status-pill-suspended">
+                        {{ row.pendingInvitations.length }} {{ row.pendingInvitations.length === 1 ? 'invite' : 'invites' }}
+                      </span>
                     }
                     @if (row.pendingRequests.length === 0 && row.pendingInvitations.length === 0) {
-                      —
+                      <span class="cell-secondary">—</span>
                     }
                   </div>
                 </td>
-                <td data-label="Fund">
-                  @if (row.latestFundYear !== null) {
-                    {{ row.latestFundYear }}: {{ formatPaise(row.latestFundTotalPaise) }}
-                  } @else {
-                    —
-                  }
-                </td>
-                <td data-label="Actions">
+                <td data-label="Created" class="cell-nowrap">{{ formatDate(row.apartment.createdAt) }}</td>
+                <td data-label="Actions" class="actions-cell">
                   <div class="row-actions">
-                    <a class="btn btn-outline theme-secondary btn-sm" [routerLink]="['/', row.apartment.id]">Bills</a>
-                    <a class="btn btn-outline theme-secondary btn-sm" [routerLink]="['/apartment', row.apartment.id, 'fund']">Fund</a>
-                    <a class="btn btn-outline theme-secondary btn-sm" [routerLink]="['/admin/apartments', row.apartment.id]">Settings</a>
-                    <button type="button" class="btn btn-outline theme-secondary btn-sm" (click)="openDetails(row)">
-                      Audit
+                    <button
+                      type="button"
+                      class="btn btn-outline theme-secondary btn-sm"
+                      (click)="openDetails(row)"
+                    >
+                      <i class="bi bi-clock-history" aria-hidden="true"></i>
+                      <span>Audit</span>
                     </button>
-                    <button type="button" class="btn btn-outline theme-secondary btn-sm" (click)="openTransferDialog(row.apartment)">
-                      Transfer
-                    </button>
-                    @if (row.apartment.status === 'active') {
-                      <button type="button" class="btn btn-outline theme-danger btn-sm" (click)="requestStatusChange(row.apartment, 'suspended')">
-                        Suspend
-                      </button>
-                    } @else {
-                      <button type="button" class="btn btn-solid theme-primary btn-sm" (click)="requestStatusChange(row.apartment, 'active')">
-                        Reactivate
-                      </button>
-                    }
-                    @if (row.apartment.status !== 'archived') {
-                      <button type="button" class="btn btn-outline theme-secondary btn-sm" (click)="requestStatusChange(row.apartment, 'archived')">
-                        Archive
-                      </button>
-                    } @else {
-                      <button type="button" class="btn btn-outline theme-danger btn-sm" (click)="requestDeleteApartment(row.apartment)">
-                        Delete
-                      </button>
-                    }
+
+                    <details class="sa-action-menu">
+                      <summary class="sa-menu-trigger" aria-label="More actions for {{ row.apartment.name }}">
+                        <i class="bi bi-three-dots-vertical" aria-hidden="true"></i>
+                        <span class="md:d-none">More</span>
+                      </summary>
+                      <div class="sa-menu-panel" role="menu">
+                        <a class="sa-menu-item" role="menuitem" [routerLink]="['/', row.apartment.id]" (click)="closeActionMenu($event)">
+                          <i class="bi bi-receipt" aria-hidden="true"></i>
+                          <span>Open bills</span>
+                        </a>
+                        <a class="sa-menu-item" role="menuitem" [routerLink]="['/apartment', row.apartment.id, 'fund']" (click)="closeActionMenu($event)">
+                          <i class="bi bi-piggy-bank" aria-hidden="true"></i>
+                          <span>Apartment Fund</span>
+                        </a>
+                        <a class="sa-menu-item" role="menuitem" [routerLink]="['/admin/apartments', row.apartment.id]" (click)="closeActionMenu($event)">
+                          <i class="bi bi-gear" aria-hidden="true"></i>
+                          <span>Settings</span>
+                        </a>
+                        <button type="button" class="sa-menu-item" role="menuitem" (click)="closeActionMenu($event); openTransferDialog(row.apartment)">
+                          <i class="bi bi-person-lines-fill" aria-hidden="true"></i>
+                          <span>Transfer ownership</span>
+                        </button>
+                        <div class="sa-menu-divider" role="separator"></div>
+                        @if (row.apartment.status === 'active') {
+                          <button type="button" class="sa-menu-item sa-menu-item-danger" role="menuitem" (click)="closeActionMenu($event); requestStatusChange(row.apartment, 'suspended')">
+                            <i class="bi bi-pause-circle" aria-hidden="true"></i>
+                            <span>Suspend</span>
+                          </button>
+                        } @else {
+                          <button type="button" class="sa-menu-item sa-menu-item-accent" role="menuitem" (click)="closeActionMenu($event); requestStatusChange(row.apartment, 'active')">
+                            <i class="bi bi-play-circle" aria-hidden="true"></i>
+                            <span>Reactivate</span>
+                          </button>
+                        }
+                        @if (row.apartment.status !== 'archived') {
+                          <button type="button" class="sa-menu-item" role="menuitem" (click)="closeActionMenu($event); requestStatusChange(row.apartment, 'archived')">
+                            <i class="bi bi-archive" aria-hidden="true"></i>
+                            <span>Archive</span>
+                          </button>
+                        } @else {
+                          <button type="button" class="sa-menu-item sa-menu-item-danger" role="menuitem" (click)="closeActionMenu($event); requestDeleteApartment(row.apartment)">
+                            <i class="bi bi-trash3" aria-hidden="true"></i>
+                            <span>Delete permanently</span>
+                          </button>
+                        }
+                      </div>
+                    </details>
                   </div>
                 </td>
               </tr>
@@ -281,5 +256,237 @@
         </table>
       </div>
     }
+
+    <!-- Audit history & apartment details modal -->
+    <dialog
+      #auditDialog
+      class="ff-modal ff-modal-wide ff-modal-fullscreen-mobile"
+      aria-labelledby="sa-audit-title"
+      closedby="any"
+      (close)="detailsRow.set(null)"
+    >
+      @if (detailsRow(); as details) {
+        <div class="ff-modal-header">
+          <div class="min-w-0">
+            <h1 id="sa-audit-title" class="ff-modal-title">{{ details.apartment.name }}</h1>
+            <p class="ff-modal-subtitle">
+              <span class="font-monospace">{{ details.apartment.id }}</span>
+              @if (details.apartment.location) {
+                · {{ details.apartment.location }}
+              }
+            </p>
+          </div>
+          <button
+            type="button"
+            class="icon-button ff-modal-close"
+            aria-label="Close audit modal"
+            (click)="closeDetails()"
+          >
+            <i class="bi bi-x-lg" aria-hidden="true"></i>
+          </button>
+        </div>
+
+        <div class="ff-modal-body">
+          <div class="modal-summary-grid mb-3">
+            <div class="modal-summary-item">
+              <span class="modal-summary-label">Status</span>
+              <span
+                class="ff-status-pill"
+                [class.ff-status-pill-active]="details.apartment.status === 'active'"
+                [class.ff-status-pill-suspended]="details.apartment.status === 'suspended'"
+                [class.ff-status-pill-archived]="details.apartment.status === 'archived'"
+              >
+                {{ details.apartment.status }}
+              </span>
+            </div>
+            <div class="modal-summary-item">
+              <span class="modal-summary-label">Administrator</span>
+              <strong>{{ details.apartment.adminName || details.apartment.adminEmail || details.apartment.adminUid || 'Unassigned' }}</strong>
+            </div>
+            <div class="modal-summary-item">
+              <span class="modal-summary-label">Created</span>
+              <strong>{{ formatDate(details.apartment.createdAt) }}</strong>
+            </div>
+          </div>
+
+          <div class="row g-3 mb-3">
+            <div class="col-12 md:col-6">
+              <div class="modal-subcard">
+                <h2 class="h6 mb-2">Pending requests ({{ details.pendingRequests.length }})</h2>
+                @if (details.pendingRequests.length === 0) {
+                  <p class="small fg-secondary mb-0">No pending ownership requests.</p>
+                } @else {
+                  <ul class="detail-list list-unstyled mb-0">
+                    @for (req of details.pendingRequests; track req.id) {
+                      <li>
+                        <strong>{{ req.requesterName }}</strong>
+                        <span class="small fg-secondary d-block">{{ req.requesterEmail }} · {{ formatDate(req.createdAt) }}</span>
+                      </li>
+                    }
+                  </ul>
+                }
+              </div>
+            </div>
+            <div class="col-12 md:col-6">
+              <div class="modal-subcard">
+                <h2 class="h6 mb-2">Pending invitations ({{ details.pendingInvitations.length }})</h2>
+                @if (details.pendingInvitations.length === 0) {
+                  <p class="small fg-secondary mb-0">No pending direct invitations.</p>
+                } @else {
+                  <ul class="detail-list list-unstyled mb-0">
+                    @for (inv of details.pendingInvitations; track inv.id) {
+                      <li>
+                        <strong>{{ inv.invitedEmail }}</strong>
+                        <span class="small fg-secondary d-block">Expires {{ formatDate(inv.expiresAt) }}</span>
+                      </li>
+                    }
+                  </ul>
+                }
+              </div>
+            </div>
+          </div>
+
+          <h2 class="h6 mb-2">Audit records ({{ details.auditLogs.length }})</h2>
+          @if (details.auditLogs.length === 0) {
+            <p class="small fg-secondary mb-0">No audit entries recorded yet.</p>
+          } @else {
+            <ul class="audit-list list-unstyled mb-0">
+              @for (log of details.auditLogs; track log.id) {
+                <li class="audit-item">
+                  <div class="audit-main">
+                    <div>
+                      <span class="audit-action-badge">{{ log.action }}</span>
+                      <p class="audit-description mb-0">{{ log.description || log.entityType }}</p>
+                    </div>
+                    <span
+                      class="ff-status-pill"
+                      [class.ff-status-pill-info]="log.actorRole === 'super-admin'"
+                      [class.ff-status-pill-active]="log.actorRole !== 'super-admin'"
+                    >
+                      {{ log.actorRole }}
+                    </span>
+                  </div>
+                  <div class="audit-meta">
+                    <span><i class="bi bi-person" aria-hidden="true"></i> {{ log.actorEmail || log.actorUid }}</span>
+                    <span><i class="bi bi-clock" aria-hidden="true"></i> {{ formatDate(log.timestamp) }}</span>
+                  </div>
+                </li>
+              }
+            </ul>
+          }
+        </div>
+
+        <div class="ff-modal-footer">
+          <a class="btn btn-outline theme-secondary" [routerLink]="['/admin/apartments', details.apartment.id]" (click)="closeDetails()">
+            Settings
+          </a>
+          <button type="button" class="btn btn-solid theme-primary" (click)="closeDetails()">
+            Close
+          </button>
+        </div>
+      }
+    </dialog>
+
+    <!-- Ownership transfer modal -->
+    <dialog
+      #transferDialog
+      class="ff-modal ff-modal-fullscreen-mobile"
+      aria-labelledby="sa-transfer-title"
+      closedby="closerequest"
+      (close)="transferTarget.set(null)"
+    >
+      @if (transferTarget(); as target) {
+        <div class="ff-modal-header">
+          <div class="min-w-0">
+            <h1 id="sa-transfer-title" class="ff-modal-title">Transfer ownership</h1>
+            <p class="ff-modal-subtitle">{{ target.name }}</p>
+          </div>
+          <button
+            type="button"
+            class="icon-button ff-modal-close"
+            aria-label="Close transfer modal"
+            (click)="closeTransferDialog()"
+          >
+            <i class="bi bi-x-lg" aria-hidden="true"></i>
+          </button>
+        </div>
+
+        <form id="sa-transfer-form" class="ff-modal-body d-grid gap-3" (ngSubmit)="submitInviteTransfer()">
+          <div class="modal-subcard d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div class="min-w-0">
+              <span class="modal-summary-label d-block">Current administrator</span>
+              <strong>{{ target.adminName || target.adminEmail || target.adminUid || 'Unassigned' }}</strong>
+              @if (target.adminEmail && target.adminName) {
+                <span class="small fg-secondary d-block">{{ target.adminEmail }}</span>
+              }
+            </div>
+            @if (permissions.isSuperAdmin() && target.adminUid !== permissions.user()?.uid) {
+              <button
+                type="button"
+                class="btn btn-outline theme-primary btn-sm flex-shrink-0"
+                (click)="requestAssignToSelf(target)"
+                [disabled]="saving()"
+              >
+                <i class="bi bi-person-check" aria-hidden="true"></i>
+                Assign to me
+              </button>
+            }
+          </div>
+
+          <div class="transfer-warning" role="alert">
+            <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+            <div>
+              <strong>Ownership transfer warning</strong>
+              <p class="mb-0 mt-1 small">
+                Enter the recipient’s Gmail address carefully. The recipient must sign in using that exact verified Google account and explicitly accept the invitation before ownership transfers.
+              </p>
+            </div>
+          </div>
+
+          <div>
+            <label class="form-label small fw-semibold" for="sa-invite-email">Recipient Gmail / email address</label>
+            <input
+              id="sa-invite-email"
+              name="inviteEmail"
+              type="email"
+              class="form-control"
+              [(ngModel)]="inviteEmail"
+              (ngModelChange)="transferEmailError.set('')"
+              placeholder="name@gmail.com"
+              autocomplete="email"
+              required
+            />
+            @if (transferEmailError()) {
+              <p class="small fg-danger mt-1 mb-0" role="alert">{{ transferEmailError() }}</p>
+            }
+          </div>
+
+          <label class="confirm-check" for="sa-invite-confirm">
+            <input
+              id="sa-invite-confirm"
+              name="inviteConfirmed"
+              type="checkbox"
+              class="check"
+              [(ngModel)]="inviteConfirmed"
+            />
+            <span class="small">I have verified this email address and understand ownership transfers only after recipient acceptance.</span>
+          </label>
+        </form>
+
+        <div class="ff-modal-footer">
+          <button type="button" class="btn btn-outline theme-secondary" (click)="closeTransferDialog()">
+            Cancel
+          </button>
+          <button
+            type="submit"
+            form="sa-transfer-form"
+            class="btn btn-solid theme-primary"
+            [disabled]="saving() || !inviteConfirmed"
+          >
+            {{ saving() ? 'Creating…' : 'Create invitation' }}
+          </button>
+        </div>
+      }
+    </dialog>
   </div>
 </div>

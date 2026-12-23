@@ -1,20 +1,16 @@
 .workspace-card {
   margin-bottom: 0.85rem;
-  border: 1px solid #e4eae3;
-  border-radius: 1rem;
-  background: #fff;
-  box-shadow: 0 8px 26px rgba(38, 67, 52, 0.055);
 }
 
 .workspace-card .card-body {
-  padding: clamp(0.75rem, 2.2vw, 1.2rem);
+  padding: clamp(0.85rem, 2.2vw, 1.2rem);
 }
 
 .section-heading {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  column-gap: 0.7rem;
+  column-gap: 0.75rem;
   margin-bottom: 0.85rem;
 }
 
@@ -22,12 +18,12 @@
   grid-row: 1;
   grid-column: 1;
   display: grid;
-  width: 2.5rem;
+  width: 2.4rem;
   place-items: center;
   aspect-ratio: 1;
-  border-radius: 0.8rem;
-  color: #1f6f5c;
-  background: #e8f1eb;
+  border-radius: var(--ff-radius-md);
+  color: var(--ff-accent);
+  background: var(--ff-accent-soft);
   font-size: 1rem;
 }
 
@@ -42,17 +38,16 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  min-width: 0;
 }
 
 .section-heading-copy {
   display: grid;
-  gap: 0.2rem;
+  gap: 0.15rem;
 }
 
 .eyebrow {
   margin: 0;
-  color: #1f6f5c;
+  color: var(--ff-accent);
   font-size: 0.67rem;
   font-weight: 750;
   letter-spacing: 0.1em;
@@ -61,8 +56,8 @@
 
 .section-heading h2 {
   margin: 0;
-  color: #23392f;
-  font-size: clamp(1.02rem, 2.5vw, 1.35rem);
+  color: var(--ff-ink-strong);
+  font-size: clamp(1.05rem, 2.4vw, 1.3rem);
   font-weight: 700;
   letter-spacing: -0.025em;
 }
@@ -71,11 +66,11 @@
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: 0.3rem;
-  min-height: 2rem;
-  padding: 0.25rem 0.6rem;
-  border-radius: 0.55rem;
-  font-size: 0.78rem;
+  gap: 0.35rem;
+  min-height: 2.35rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: var(--ff-radius-md);
+  font-size: 0.8rem;
   font-weight: 650;
   line-height: 1.2;
   white-space: nowrap;
@@ -94,7 +89,7 @@
   gap: 0.35rem;
   padding: 0.28rem 0.62rem;
   border: 1px solid transparent;
-  border-radius: 999px;
+  border-radius: var(--ff-radius-pill);
   font-size: 0.76rem;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
@@ -111,37 +106,31 @@
 
 .stat-badge-down,
 .stat-badge-paid {
-  color: #165646;
+  color: var(--ff-accent-dark);
   border-color: #cfe4d8;
-  background: #e8f3ec;
+  background: var(--ff-accent-tint);
 }
 
 .stat-badge-neutral {
   color: #364e42;
-  border-color: #dde6de;
-  background: #f4f7f4;
+  border-color: var(--ff-border);
+  background: var(--ff-surface-subtle);
 }
 
 .summary-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-  gap: 0.65rem;
-}
-
-@media (min-width: 768px) {
-  .summary-grid {
-    gap: 0.85rem;
-  }
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14.5rem), 1fr));
+  gap: 0.7rem;
 }
 
 .summary-card {
   display: flex;
   flex-direction: column;
   gap: 0.55rem;
-  padding: 0.85rem;
-  border: 1px solid #e5ebe4;
-  border-radius: 0.85rem;
-  background: #fbfcfa;
+  padding: 0.9rem;
+  border: 1px solid var(--ff-border-subtle);
+  border-radius: var(--ff-radius-md);
+  background: var(--ff-surface-subtle);
   break-inside: avoid;
 }
 
@@ -167,7 +156,7 @@
 }
 
 .summary-card strong {
-  color: #263a30;
+  color: var(--ff-ink-strong);
   font-size: 1.05rem;
   font-weight: 700;
   letter-spacing: -0.025em;
@@ -178,7 +167,7 @@
   flex-direction: column;
   gap: 0.35rem;
   padding-top: 0.5rem;
-  border-top: 1px solid #e9eee8;
+  border-top: 1px solid var(--ff-border-subtle);
 }
 
 .summary-item-block {
@@ -196,7 +185,7 @@
 }
 
 .summary-line-amount {
-  color: #2c4237;
+  color: var(--ff-ink-strong);
   font-weight: 600;
 }
 
@@ -205,7 +194,7 @@
   flex-direction: column;
   gap: 0.15rem;
   padding-inline-start: 0.65rem;
-  border-inline-start: 2px solid #e1e8e0;
+  border-inline-start: 2px solid var(--ff-border);
 }
 
 .summary-subline {
@@ -214,77 +203,65 @@
 
 .total-summary-card {
   border-color: #cfe4d8;
-  background: #eaf4ee;
+  background: var(--ff-accent-tint);
 }
 
 .total-summary-card strong {
-  color: #165646;
-  font-size: 1.18rem;
+  color: var(--ff-accent-dark);
+  font-size: 1.2rem;
 }
 
 .breakdown-formula {
-  color: #5b6d62;
+  color: var(--ff-muted);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 
 .monthly-comment {
-  margin-top: 1rem;
+  margin-top: 0.95rem;
   padding: 0.9rem;
-  border: 1px solid #e6ebe4;
-  border-radius: 0.85rem;
-  background: #f7faf7;
+  border: 1px solid var(--ff-border-subtle);
+  border-radius: var(--ff-radius-md);
+  background: var(--ff-surface-subtle);
 }
 
 .monthly-comment h3 {
   display: flex;
   align-items: center;
   gap: 0.45rem;
-  margin: 0 0 0.45rem;
-  color: #293d32;
-  font-size: 0.95rem;
+  margin: 0 0 0.4rem;
+  color: var(--ff-ink-strong);
+  font-size: 0.92rem;
   font-weight: 700;
 }
 
 .monthly-comment h3 i {
-  color: #1f6f5c;
+  color: var(--ff-accent);
 }
 
 .monthly-comment p {
   margin: 0;
   color: #40574a;
   white-space: pre-wrap;
+  font-size: 0.88rem;
   line-height: 1.55;
 }
 
 @media (max-width: 640px) {
   .workspace-card {
-    margin-bottom: 0.65rem;
-  }
-
-  .section-heading {
-    column-gap: 0.55rem;
-    margin-bottom: 0.65rem;
-  }
-
-  .section-icon {
-    width: 2.2rem;
-    border-radius: 0.65rem;
-    font-size: 0.92rem;
+    margin-bottom: 0.7rem;
   }
 
   .summary-pdf-btn {
-    min-block-size: 2.75rem;
     min-height: 2.75rem;
     padding: 0.35rem 0.75rem;
   }
 
   .summary-card {
-    padding: 0.65rem;
+    padding: 0.8rem;
   }
 
-  .monthly-comment {
-    margin-top: 0.75rem;
-    padding: 0.75rem;
+  .summary-grid {
+    gap: 0.55rem;
   }
 }

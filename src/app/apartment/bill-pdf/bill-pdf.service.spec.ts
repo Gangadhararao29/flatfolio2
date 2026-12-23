@@ -155,7 +155,7 @@ describe('BillPdfService', () => {
     expect(pdfContent).toContain('Page 2 of 2');
   });
 
-  it('generates a mobile single-page PDF with aligned rounding and card layout', async () => {
+  it('generates a mobile table-oriented PDF with aligned rounding and all sections', async () => {
     const service = createServiceWithStubbedFont();
     const blob = await service.generateBlob(apartment, bill, { layout: 'mobile' });
 
@@ -165,11 +165,72 @@ describe('BillPdfService', () => {
     const pdfContent = await readBlobText(blob);
     expect(pdfContent.startsWith('%PDF-')).toBe(true);
     expect(pdfContent).toContain('flatfolio');
+    expect(pdfContent).toContain('Expense summary');
+    expect(pdfContent).toContain('Water meter summary');
+    expect(pdfContent).toContain('Flat-wise maintenance');
     expect(pdfContent).toContain('All flats');
     expect(pdfContent).toContain('2 x 2,500 = 5,000');
     expect(pdfContent).toContain('50.50');
     expect(pdfContent).toContain('25.01');
     expect(pdfContent).toContain('182');
     expect(pdfContent).not.toContain('101.00');
+  });
+
+  it('handles large mobile bills with many flats and categories without missing rows', async () => {
+    const service = createServiceWithStubbedFont();
+    const houses = Array.from({ length: 40 }, (_, index) => ({
+      id: `h${index + 1}`,
+      number: `${101 + index}`,
+    }));
+    const categories = [
+      { id: 'watchman', label: 'Watchman & Security Services', group: 'common', fixedAmountCents: 0, usageUnit: '' },
+      { id: 'cleaning', label: 'Housekeeping & Waste Disposal', group: 'common', fixedAmountCents: 0, usageUnit: '' },
+      { id: 'lift', label: 'Lift Annual Maintenance Contract', group: 'common', fixedAmountCents: 0, usageUnit: '' },
+      { id: 'tankers', label: 'Water Tankers', group: 'water', fixedAmountCents: 0, usageUnit: 'kL' },
+      { id: 'repairs', label: 'Electrical & Plumbing Repairs', group: 'others', fixedAmountCents: 0, usageUnit: '' },
+      { id: 'garden', label: 'Gardening & Landscaping', group: 'others', fixedAmountCents: 0, usageUnit: '' },
+    ];
+    const largeApartment: Apartment = {
+      ...apartment,
+      name: 'Sri Venkateswara Residency Phase II Owners Welfare Association',
+      houses,
+      categories,
+    };
+    const entries: Record<string, Record<string, number>> = {};
+    const totalsCents: Record<string, number> = {};
+    for (const cat of categories) {
+      entries[cat.id] = Object.fromEntries(houses.map((house) => [house.id, 12500]));
+      totalsCents[cat.id] = houses.length * 12500;
+    }
+    const largeBill: MonthlyBill = {
+      month: '2026-11',
+      comment: 'Detailed monthly maintenance update for all 40 flats including scheduled lift inspection and tank cleaning.',
+      entries,
+      totalsCents,
+      usage: { tankers: Object.fromEntries(houses.map((house, i) => [house.id, 10 + i])) },
+      meterReadings: {
+        water: Object.fromEntries(
+          houses.map((house, i) => [house.id, { previous: 100 + i * 5, current: 110 + i * 6 }]),
+        ),
+      },
+      paid: {},
+      customColumns: [
+        {
+          id: 'festival',
+          label: 'Festival Fund',
+          group: 'others',
+          amountsCents: Object.fromEntries(houses.map((house) => [house.id, 5000])),
+        },
+      ],
+    };
+
+    const blob = await service.generateBlob(largeApartment, largeBill, { layout: 'mobile' });
+    const pdfContent = await readBlobText(blob);
+    expect(pdfContent.startsWith('%PDF-')).toBe(true);
+    expect(pdfContent).toContain('101');
+    expect(pdfContent).toContain('140');
+    expect(pdfContent).toContain('All flats');
+    expect(pdfContent).toContain('Monthly comments');
+    expect(pdfContent).toContain('Watchman & Security Services');
   });
 });

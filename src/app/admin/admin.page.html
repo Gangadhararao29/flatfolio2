@@ -7,16 +7,14 @@
           <span>Home</span>
         </a>
       }
-      @if (user(); as currentUser) {
-        <div class="admin-user">
+      @if (user()) {
+        <div class="admin-header-actions">
           @if (isSuperAdmin()) {
-            <a class="card-action" routerLink="/super-admin" title="Super Admin dashboard">
+            <a class="card-action super-admin-link" routerLink="/super-admin" title="Super Admin dashboard">
               <i class="bi bi-shield-fill-check" aria-hidden="true"></i>
               <span>Super Admin</span>
             </a>
           }
-          <span class="admin-avatar"><i class="bi bi-person-fill" aria-hidden="true"></i></span>
-          <span class="admin-user-email">{{ currentUser.email }}</span>
           <button class="signout-button" type="button" (click)="signOut()">
             <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
             <span>Sign out</span>
@@ -33,18 +31,18 @@
 
     @if (!user()) {
       <main class="login-layout">
-        <section class="login-card" aria-labelledby="login-title">
+        <section class="login-card surface-card" aria-labelledby="login-title">
           <div class="login-heading">
-            <span class="login-icon"><i class="bi bi-shield-lock" aria-hidden="true"></i></span>
+            <span class="ff-section-icon login-icon"><i class="bi bi-shield-lock" aria-hidden="true"></i></span>
             <div class="login-heading-copy">
-              <p class="eyebrow">APARTMENT ADMINISTRATION</p>
+              <p class="ff-eyebrow">APARTMENT ADMINISTRATION</p>
               <h1 id="login-title">Manage your apartments.</h1>
             </div>
           </div>
           <p class="login-description">
             Sign in with Google to create an apartment or manage the apartments you administer.
           </p>
-          <button class="google-button" type="button" (click)="signIn()">
+          <button class="google-button ff-btn-primary" type="button" (click)="signIn()">
             <i class="bi bi-google" aria-hidden="true"></i>
             <span>Continue with Google</span>
             <i class="bi bi-arrow-right" aria-hidden="true"></i>
@@ -58,21 +56,55 @@
           </p>
         </section>
       </main>
-    } @else {
+    } @else if (user(); as currentUser) {
       <main class="portfolio">
+        <div class="admin-profile-bar surface-card">
+          <div class="admin-profile-main">
+            @if (currentUser.photoURL) {
+              <img
+                class="admin-profile-avatar"
+                [src]="currentUser.photoURL"
+                [alt]="currentUser.displayName || currentUser.email || 'Signed-in user'"
+                referrerpolicy="no-referrer"
+              />
+            } @else {
+              <span class="admin-profile-avatar admin-profile-avatar-fallback" aria-hidden="true">
+                <i class="bi bi-person-fill"></i>
+              </span>
+            }
+            <div class="admin-profile-info">
+              @if (currentUser.displayName) {
+                <strong class="admin-profile-name">{{ currentUser.displayName }}</strong>
+              }
+              @if (currentUser.email) {
+                <span class="admin-profile-email">{{ currentUser.email }}</span>
+              }
+            </div>
+          </div>
+        </div>
+
         <section class="page-heading" aria-labelledby="portfolio-title">
           <div>
-            <p class="eyebrow">MY APARTMENTS</p>
-            <h1 id="portfolio-title">Your apartments</h1>
+            <div class="title-with-count">
+              <h1 id="portfolio-title">My Apartments</h1>
+              @if (!loading() && apartments().length > 0) {
+                <span class="count-pill">
+                  {{ filteredApartments().length }}{{ searchTerm().trim() ? ' / ' + apartments().length : '' }}
+                </span>
+              }
+            </div>
             <p class="page-description">
               Manage building details, monthly bills, Apartment Fund, and ownership requests.
             </p>
           </div>
-          <span class="portfolio-icon"><i class="bi bi-buildings" aria-hidden="true"></i></span>
+          <a class="create-button ff-btn-primary" routerLink="/admin/apartments/new">
+            <i class="bi bi-plus-lg" aria-hidden="true"></i>
+            <span>Add apartment</span>
+          </a>
         </section>
 
         <div class="admin-toolbar">
-          <label class="search-field">
+          <label class="ff-search-field admin-search">
             <i class="bi bi-search" aria-hidden="true"></i>
             <span class="visually-hidden">Search apartments</span>
             <input
@@ -81,44 +113,57 @@
               [ngModel]="searchTerm()"
               (ngModelChange)="searchTerm.set($event)"
             />
+            @if (searchTerm().trim()) {
+              <button
+                class="ff-search-clear"
+                type="button"
+                aria-label="Clear search"
+                (click)="searchTerm.set('')"
+              >
+                <i class="bi bi-x-lg" aria-hidden="true"></i>
+              </button>
+            }
           </label>
-          <a class="create-button" routerLink="/admin/apartments/new">
-            <i class="bi bi-plus-lg" aria-hidden="true"></i>
-            Add apartment
-          </a>
         </div>
 
         @if (loading()) {
           <div class="apartment-list" role="status" aria-label="Loading apartments">
-            <span class="visually-hidden">Loading apartments...</span>
-            @for (item of [1, 2]; track item) {
-              <div class="apartment-card skeleton-card" aria-hidden="true">
-                <div class="d-flex justify-content-between align-items-center gap-3 mb-3">
-                  <div class="d-flex align-items-center gap-3 flex-grow-1">
-                    <div class="ff-skeleton" style="width: 2.6rem; height: 2.6rem"></div>
-                    <div class="d-grid gap-2 flex-grow-1">
-                      <div class="ff-skeleton" style="width: 45%; height: 1.1rem"></div>
-                      <div class="ff-skeleton" style="width: 30%; height: 0.85rem"></div>
-                    </div>
+            <span class="visually-hidden">Loading apartments…</span>
+            @for (item of [1, 2, 3]; track item) {
+              <div class="apartment-card surface-card skeleton-card" aria-hidden="true">
+                <div class="skeleton-row">
+                  <div class="ff-skeleton" style="width: 2.75rem; height: 2.75rem; flex: 0 0 auto"></div>
+                  <div class="d-grid gap-2 flex-grow-1">
+                    <div class="ff-skeleton" style="width: 48%; height: 1.15rem"></div>
+                    <div class="ff-skeleton" style="width: 32%; height: 0.85rem"></div>
                   </div>
-                  <div class="ff-skeleton" style="width: 8rem; height: 2.2rem"></div>
+                </div>
+                <div class="skeleton-actions">
+                  <div class="ff-skeleton" style="width: 5.5rem; height: 2.35rem"></div>
+                  <div class="ff-skeleton" style="width: 4.5rem; height: 2.35rem"></div>
+                  <div class="ff-skeleton" style="width: 4.5rem; height: 2.35rem"></div>
                 </div>
               </div>
             }
           </div>
         } @else if (filteredApartments().length === 0) {
-          <section class="empty-state">
-            <span class="empty-icon"><i class="bi bi-buildings" aria-hidden="true"></i></span>
+          <section class="ff-empty-state">
+            <span class="ff-empty-icon"><i class="bi bi-buildings" aria-hidden="true"></i></span>
             <h2>{{ searchTerm().trim() ? 'No matching apartments' : 'No apartments yet' }}</h2>
             <p>
               {{
                 searchTerm().trim()
-                  ? 'Try another name, location, or apartment ID.'
+                  ? 'No apartments matched “' + searchTerm().trim() + '”. Try another name, location, or ID.'
                   : 'Create your first apartment to start managing monthly bills and the yearly Apartment Fund.'
               }}
             </p>
-            @if (!searchTerm().trim()) {
-              <a class="create-button" routerLink="/admin/apartments/new">
+            @if (searchTerm().trim()) {
+              <button class="ff-btn-secondary" type="button" (click)="searchTerm.set('')">
+                <i class="bi bi-x-circle" aria-hidden="true"></i>
+                Clear search
+              </button>
+            } @else {
+              <a class="ff-btn-primary" routerLink="/admin/apartments/new">
                 <i class="bi bi-plus-lg" aria-hidden="true"></i>
                 Add your first apartment
               </a>
@@ -127,43 +172,51 @@
         } @else {
           <div class="apartment-list">
             @for (apartment of filteredApartments(); track apartment.id) {
-              <article class="apartment-card">
-                <div class="apartment-card-header">
-                  <div class="apartment-heading">
-                    <span class="apartment-icon"
-                      ><i class="bi bi-building" aria-hidden="true"></i
-                    ></span>
-                    <div class="apartment-title">
-                      <div class="apartment-title-row">
-                        <h2>{{ apartment.name }}</h2>
-                        <span class="flat-count">{{ apartment.houses.length }} flats</span>
-                        @if (apartment.status !== 'active') {
-                          <span class="badge rounded-pill theme-warning text-capitalize">
-                            {{ apartment.status }}
-                          </span>
-                        }
-                      </div>
+              <article class="apartment-card surface-card">
+                <div class="apartment-card-main">
+                  <span class="ff-section-icon apartment-icon" aria-hidden="true">
+                    <i class="bi bi-building"></i>
+                  </span>
+                  <div class="apartment-identity">
+                    <div class="apartment-title-row">
+                      <h2>{{ apartment.name }}</h2>
+                      <span
+                        class="ff-status-pill"
+                        [class.ff-status-pill-active]="apartment.status === 'active'"
+                        [class.ff-status-pill-suspended]="apartment.status === 'suspended'"
+                        [class.ff-status-pill-archived]="apartment.status === 'archived'"
+                      >
+                        {{ apartment.status }}
+                      </span>
+                    </div>
+                    <div class="apartment-meta">
                       @if (apartment.location) {
-                        <p>
-                          <i class="bi bi-geo-alt" aria-hidden="true"></i>{{ apartment.location }}
-                        </p>
+                        <span>
+                          <i class="bi bi-geo-alt" aria-hidden="true"></i>
+                          {{ apartment.location }}
+                        </span>
                       }
+                      <span>
+                        <i class="bi bi-door-open" aria-hidden="true"></i>
+                        {{ apartment.houses.length }} {{ apartment.houses.length === 1 ? 'flat' : 'flats' }}
+                      </span>
+                      <span class="apartment-id">{{ apartment.id }}</span>
                     </div>
                   </div>
-                  <div class="apartment-actions">
-                    <a class="card-action" [routerLink]="['/admin/apartments', apartment.id]">
-                      <i class="bi bi-gear" aria-hidden="true"></i>
-                      Settings
-                    </a>
-                    <a class="card-action" [routerLink]="['/apartment', apartment.id, 'fund']">
-                      <i class="bi bi-piggy-bank" aria-hidden="true"></i>
-                      Fund
-                    </a>
-                    <a class="card-action" [routerLink]="['/', apartment.id]">
-                      <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
-                      Open
-                    </a>
-                  </div>
+                </div>
+                <div class="apartment-actions">
+                  <a class="card-action" [routerLink]="['/admin/apartments', apartment.id]">
+                    <i class="bi bi-gear" aria-hidden="true"></i>
+                    <span>Settings</span>
+                  </a>
+                  <a class="card-action" [routerLink]="['/apartment', apartment.id, 'fund']">
+                    <i class="bi bi-piggy-bank" aria-hidden="true"></i>
+                    <span>Fund</span>
+                  </a>
+                  <a class="card-action card-action-primary" [routerLink]="['/', apartment.id]">
+                    <span>Open</span>
+                    <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
+                  </a>
                 </div>
               </article>
             }

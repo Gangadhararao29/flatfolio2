@@ -23,9 +23,9 @@ type AutoTableFn = (doc: jsPDF, options: UserOptions) => void;
 type RgbColor = [number, number, number];
 type JsPdfConstructor = typeof import('jspdf').jsPDF;
 
-/** Mobile page geometry in mm. ~105mm wide renders slightly smaller than 1:1 on a phone screen. */
+/** Mobile page geometry in mm. ~120mm wide keeps tables crisp and legible on phone screens. */
 const MOBILE_PDF = {
-  pageWidth: 105,
+  pageWidth: 120,
   margin: 5,
   minHeight: 150,
   /** Tall scratch page used to measure content height before the real render. */
@@ -98,18 +98,18 @@ export class BillPdfService {
         unit: 'mm',
         format: [MOBILE_PDF.pageWidth, MOBILE_PDF.measureHeight],
       });
-      const contentHeight = this.renderMobilePdf(scratch, model);
-      const pageHeight = Math.min(
-        MOBILE_PDF.maxHeight,
-        Math.max(MOBILE_PDF.minHeight, Math.ceil(contentHeight)),
-      );
-      // Pass 2: render on a page that is exactly as tall as the content.
+      const contentHeight = this.renderMobilePdf(scratch, autoTable, model);
+      const shouldPaginate = contentHeight > MOBILE_PDF.maxHeight;
+      const pageHeight = shouldPaginate
+        ? 210
+        : Math.max(MOBILE_PDF.minHeight, Math.ceil(contentHeight));
+      // Pass 2: render on a page sized to fit content (or paginated safely if extremely tall).
       doc = this.createDoc(jsPDF, model, rupeeFont, {
         orientation: 'portrait',
         unit: 'mm',
         format: [MOBILE_PDF.pageWidth, pageHeight],
       });
-      this.renderMobilePdf(doc, model);
+      this.renderMobilePdf(doc, autoTable, model, shouldPaginate);
     } else {
       doc = this.createDoc(jsPDF, model, rupeeFont, {
         orientation: BILL_PDF_LAYOUT.orientation,
@@ -916,10 +916,23 @@ export class BillPdfService {
   }
 
   // ---------------------------------------------------------------------------
-  // Mobile layout: narrow, single continuous page, stacked cards, larger type.
+  // Mobile layout: compact, table-oriented layout using jsPDF AutoTable.
+  // Sections:
+  //  1. Apartment and billing header
+  //  2. Total maintenance banner (+ compact group summary table)
+  //  3. Expense summary table
+  //  4. Water meter summary table (when applicable)
+  //  5. Calculation notes
+  //  6. Flat-wise table
+  //  7. Monthly comments (when applicable)
   // Returns the y position where content ends (used to size the page height).
   // ---------------------------------------------------------------------------
-  private renderMobilePdf(doc: jsPDF, model: BillPdfModel): number {
+  private renderMobilePdf(
+    doc: jsPDF,
+    autoTable: AutoTableFn,
+    model: BillPdfModel,
+    paginated = false,
+  ): number {
     const {
       textColor,
       brandInkColor,
@@ -935,8 +948,11 @@ export class BillPdfService {
     const left = MOBILE_PDF.margin;
     const right = pageWidth - MOBILE_PDF.margin;
     const width = right - left;
+    const bottomMargin = paginated ? 14 : 6;
     const amount = (cents: number, fractionDigits?: number) => formatPdfAmount(cents, fractionDigits);
     const unit = model.waterSummary.unitLabel;
+    const tableEnd = () =>
+      (doc as jsPDF & { lastAutoTable: { finalY: number } }).lastAutoTable.finalY;
 
     const text = (
       value: string | string[],
@@ -966,133 +982,123 @@ export class BillPdfService {
       doc.setFontSize(size);
       return doc.splitTextToSize(value, maxWidth) as string[];
     };
-    const card = (x: number, y: number, w: number, h: number, fill: RgbColor, radius = 2): void => {
-      doc.setFillColor(...fill);
-      doc.setDrawColor(...borderColor);
-      doc.setLineWidth(0.25);
-      doc.roundedRect(x, y, w, h, radius, radius, 'FD');
-    };
     const divider = (y: number, x1 = left, x2 = right): void => {
       doc.setDrawColor(...borderColor);
-      doc.setLineWidth(0.15);
+      doc.setLineWidth(0.2);
       doc.line(x1, y, x2, y);
     };
-    const heading = (title: string, y: number, rightLabel = ''): number => {
-      doc.setFillColor(...primaryColor);
-      doc.roundedRect(left, y - 0.2, 1.2, 4.8, 0.5, 0.5, 'F');
-      text(title, left + 3, y + 3.9, 10, 'bold', brandInkColor);
-      if (rightLabel) {
-        rupeeText(rightLabel, right, y + 3.8, 7.5, 'normal', mutedColor);
+    const ensureSpace = (currentY: number, needed: number): number => {
+      if (!paginated) {
+        return currentY;
       }
-      return y + 8;
+      const pageHeight = doc.internal.pageSize.getHeight();
+      if (currentY + needed > pageHeight - bottomMargin) {
+        doc.addPage();
+        doc.setFillColor(...primaryColor);
+        doc.rect(0, 0, pageWidth, 2.5, 'F');
+        return 9;
+      }
+      return currentY;
     };
-    /** Label on the left (wraps), value on the right. Returns the next y. */
-    const keyValue = (
-      label: string,
-      value: string,
-      y: number,
-      opts: {
-        x1?: number;
-        x2?: number;
-        bold?: boolean;
-        size?: number;
-        valueColor?: RgbColor;
-        labelColor?: RgbColor;
-      } = {},
-    ): number => {
-      const x1 = opts.x1 ?? left + 3;
-      const x2 = opts.x2 ?? right - 3;
-      const size = opts.size ?? 8.8;
-      const style = opts.bold ? 'bold' : 'normal';
-      doc.setFont('helvetica', style);
-      doc.setFontSize(size);
-      const valueWidth = doc.getTextWidth(value) + 3;
-      const lines = wrap(label, Math.max(18, x2 - x1 - valueWidth - 2), size, style);
-      text(lines, x1, y, size, style, opts.labelColor ?? (opts.bold ? brandInkColor : mutedColor));
-      rupeeText(value, x2, y, size, style, opts.valueColor ?? textColor);
-      return y + 5.1 + (lines.length - 1) * (size * 0.3528 * 1.2);
+    const heading = (title: string, currentY: number, rightLabel = ''): number => {
+      const yPos = ensureSpace(currentY, 16);
+      doc.setFillColor(...primaryColor);
+      doc.roundedRect(left, yPos - 0.3, 1.2, 4.4, 0.4, 0.4, 'F');
+      text(title, left + 2.8, yPos + 3.4, 9.2, 'bold', brandInkColor);
+      if (rightLabel) {
+        rupeeText(rightLabel, right, yPos + 3.3, 7, 'normal', mutedColor);
+      }
+      return yPos + 5.6;
+    };
+
+    const mobileTableBase: UserOptions = {
+      margin: { left, right: left, top: 8, bottom: bottomMargin },
+      theme: 'grid',
+      styles: {
+        font: 'helvetica',
+        fontSize: 7.4,
+        cellPadding: 1.4,
+        textColor,
+        lineColor: borderColor,
+        lineWidth: 0.18,
+        valign: 'middle',
+        overflow: 'linebreak',
+      },
+      headStyles: {
+        fillColor: primaryColor,
+        textColor: [255, 255, 255],
+        fontStyle: 'bold',
+        cellPadding: 1.5,
+      },
+      footStyles: {
+        fillColor: [223, 236, 228],
+        textColor: brandInkColor,
+        fontStyle: 'bold',
+        cellPadding: 1.5,
+      },
+      showHead: 'everyPage',
+      showFoot: 'lastPage',
+      rowPageBreak: 'avoid',
     };
 
     // Top accent strip
     doc.setFillColor(...primaryColor);
     doc.rect(0, 0, pageWidth, 2.5, 'F');
 
-    // ---- Header ----------------------------------------------------------
-    let y = 9.5;
-    text('MAINTENANCE BILL', left, y, 7, 'bold', primaryColor);
-    y += 5.8;
-    const nameLines = wrap(model.apartmentName, width, 14, 'bold');
-    text(nameLines, left, y, 14, 'bold', brandInkColor);
-    y += (nameLines.length - 1) * 5.8;
+    // ---- 1. Apartment and billing header ---------------------------------
+    let y = 8.5;
+    text('MAINTENANCE BILL', left, y, 6.8, 'bold', primaryColor);
+    text(`Generated ${model.exportDate}`, right, y, 6.8, 'normal', mutedColor, 'right');
+    y += 5.2;
+    const nameLines = wrap(model.apartmentName, width, 13, 'bold');
+    text(nameLines, left, y, 13, 'bold', brandInkColor);
+    y += (nameLines.length - 1) * 5.2;
     if (model.apartmentLocation) {
-      y += 4.6;
-      const locationLines = wrap(model.apartmentLocation, width, 8.5, 'normal');
-      text(locationLines, left, y, 8.5, 'normal', mutedColor);
-      y += (locationLines.length - 1) * 3.8;
+      y += 4.2;
+      const locationLines = wrap(model.apartmentLocation, width, 8, 'normal');
+      text(locationLines, left, y, 8, 'normal', mutedColor);
+      y += (locationLines.length - 1) * 3.6;
     }
-    y += 6.8;
-    text(model.waterSummary.currentMonth, left, y, 11.5, 'bold', textColor);
-    text(`Generated ${model.exportDate}`, right, y, 7.2, 'normal', mutedColor, 'right');
-    y += 3.2;
+    y += 5.6;
+    text(model.waterSummary.currentMonth, left, y, 10.5, 'bold', textColor);
+    y += 2.8;
     divider(y);
-    y += 4.8;
+    y += 3.8;
 
-    // ---- Hero total ------------------------------------------------------
-    const heroHeight = 16.5;
-    card(left, y, width, heroHeight, alternateFillColor, 2);
+    // ---- 2. Total maintenance --------------------------------------------
+    const heroHeight = 14.5;
+    doc.setFillColor(...alternateFillColor);
+    doc.setDrawColor(...borderColor);
+    doc.setLineWidth(0.25);
+    doc.roundedRect(left, y, width, heroHeight, 1.8, 1.8, 'FD');
     doc.setFillColor(...primaryColor);
-    doc.roundedRect(left, y + 1.6, 1.3, heroHeight - 3.2, 0.5, 0.5, 'F');
-    text('TOTAL MAINTENANCE', left + 4, y + 5.2, 6.5, 'bold', primaryColor);
-    this.drawRupeeAmountLeft(
-      doc,
-      formatPdfAmount(model.footerTotals.maintenanceCents, 0),
-      left + 4,
-      y + 12.6,
-      14.5,
-      'bold',
-      primaryDarkColor,
-    );
+    doc.roundedRect(left, y + 1.4, 1.2, heroHeight - 2.8, 0.4, 0.4, 'F');
+    text('TOTAL MAINTENANCE', left + 3.8, y + 4.8, 6.4, 'bold', primaryColor);
     const flatCount = model.flatRows.length;
     text(
       `${flatCount} ${flatCount === 1 ? 'flat' : 'flats'}`,
-      right - 3.5,
-      y + 12.4,
-      8,
+      right - 3.2,
+      y + 4.8,
+      7.2,
       'normal',
       mutedColor,
       'right',
     );
-    y += heroHeight + 2.8;
+    this.drawRupeeAmountLeft(
+      doc,
+      formatPdfAmount(model.footerTotals.maintenanceCents, 0),
+      left + 3.8,
+      y + 11.4,
+      13.2,
+      'bold',
+      primaryDarkColor,
+    );
+    y += heroHeight + 4;
 
-    // ---- Group totals (2 per row) ---------------------------------------
-    const groups = model.expenseGroupTotals.filter((group) => group.amountCents !== 0);
-    if (groups.length > 0) {
-      const columns = groups.length === 1 ? 1 : 2;
-      const gap = 2.5;
-      const cardWidth = (width - gap * (columns - 1)) / columns;
-      for (let i = 0; i < groups.length; i += columns) {
-        groups.slice(i, i + columns).forEach((group, col) => {
-          const x = left + col * (cardWidth + gap);
-          card(x, y, cardWidth, 11, subtleRowFillColor, 1.5);
-          const label = wrap(group.label, cardWidth - 6, 6.8, 'normal')[0] ?? group.label;
-          text(label, x + 3, y + 4.1, 6.8, 'normal', mutedColor);
-          this.drawRupeeAmountLeft(
-            doc,
-            formatPdfAmount(group.amountCents),
-            x + 3,
-            y + 8.9,
-            9,
-            'bold',
-            brandInkColor,
-          );
-        });
-        y += 11 + 2.5;
-      }
-    }
-    y += 3.5;
+    // ---- 3. Expense summary table ----------------------------------------
+    y = heading('Expense summary', y, 'Amounts in ₹');
+    const expenseBody: NonNullable<UserOptions['body']> = [];
 
-    // ---- Expense details -------------------------------------------------
-    y = heading('Expense details', y, 'Amounts in ₹');
     for (const group of model.expenseGroupTotals) {
       const rows = model.expenseRows.filter(
         (row) => row.groupId === group.id && row.amountCents !== 0,
@@ -1100,59 +1106,37 @@ export class BillPdfService {
       if (rows.length === 0) {
         continue;
       }
-      const groupAmountText = amount(group.amountCents);
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(9.2);
-      const groupAmountWidth = doc.getTextWidth(groupAmountText);
-      const groupLabelText =
-        wrap(group.label, Math.max(20, width - 9 - groupAmountWidth), 9.2, 'bold')[0] ?? group.label;
-      doc.setFillColor(...alternateFillColor);
-      doc.roundedRect(left, y, width, 7.2, 1.2, 1.2, 'F');
-      text(groupLabelText, left + 3, y + 4.8, 9.2, 'bold', brandInkColor);
-      text(groupAmountText, right - 3, y + 4.8, 9.2, 'bold', brandInkColor, 'right');
-      y += 10.4;
-
+      const groupStyle = {
+        fontStyle: 'bold' as const,
+        fillColor: alternateFillColor,
+        textColor: brandInkColor,
+      };
+      expenseBody.push([
+        { content: group.label, styles: groupStyle },
+        { content: amount(group.amountCents), styles: { ...groupStyle, halign: 'right' as const } },
+      ]);
       for (const row of rows) {
         const details = model.quantityRateRows
           .filter((item) => !row.isCustomColumn && item.categoryLabel === row.categoryLabel)
           .map(
             (item) =>
-              `${formatPdfReading(item.quantity)} x ${amount(item.unitCostCents)} = ${amount(item.totalCents)}`,
+              `  ${formatPdfReading(item.quantity)} x ${amount(item.unitCostCents)} = ${amount(item.totalCents)}`,
           );
-        const rowAmountText = amount(row.amountCents);
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(9);
-        const rowAmountWidth = doc.getTextWidth(rowAmountText);
-        const labelLines = wrap(
-          row.categoryLabel,
-          Math.max(20, width - 9 - rowAmountWidth),
-          9,
-          'normal',
-        );
-        text(labelLines, left + 3, y, 9, 'normal', textColor);
-        text(rowAmountText, right - 3, y, 9, 'normal', textColor, 'right');
-        y += (labelLines.length - 1) * 4.2;
-        for (const detail of details) {
-          y += 3.9;
-          text(detail, left + 6, y, 7.5, 'normal', mutedColor);
-        }
-        y += 2.6;
-        divider(y, left + 3, right - 3);
-        y += 4;
+        expenseBody.push([
+          [`  ${row.categoryLabel}`, ...details].join('\n'),
+          { content: amount(row.amountCents), styles: { halign: 'right' as const } },
+        ]);
       }
-      y += 0.5;
     }
-    if (model.expenseRows.every((row) => row.amountCents === 0)) {
-      text(
-        'No expenses recorded for this month.',
-        left + width / 2,
-        y + 3,
-        8.5,
-        'normal',
-        mutedColor,
-        'center',
-      );
-      y += 9;
+
+    if (expenseBody.length === 0) {
+      expenseBody.push([
+        {
+          content: 'No expenses recorded for this month.',
+          colSpan: 2,
+          styles: { halign: 'center' as const, textColor: mutedColor },
+        },
+      ]);
     }
 
     const expenseTotal = model.expenseGroupTotals.reduce(
@@ -1160,52 +1144,44 @@ export class BillPdfService {
       0,
     );
     const roundOff = model.footerTotals.maintenanceCents - expenseTotal;
+    const expenseFoot = [['Total expenses', amount(expenseTotal)]];
     if (roundOff !== 0) {
-      const totalStripHeight = 8.2;
-      const summaryHeight = 13.5 + totalStripHeight;
-      card(left, y, width, summaryHeight, subtleRowFillColor, 1.8);
-      let summaryY = y + 5.2;
-      summaryY = keyValue('Total expenses', `₹${amount(expenseTotal)}`, summaryY, {
-        bold: true,
-        labelColor: textColor,
-      });
-      keyValue('Adjustments (rounding)', `₹${amount(roundOff)}`, summaryY, {
-        size: 8.4,
-        valueColor: mutedColor,
-      });
-      const stripY = y + summaryHeight - totalStripHeight;
-      doc.setFillColor(...totalHighlightFillColor);
-      doc.roundedRect(left + 0.1, stripY, width - 0.2, totalStripHeight - 0.1, 1.6, 1.6, 'F');
-      doc.rect(left + 0.1, stripY, width - 0.2, 2.5, 'F');
-      doc.setDrawColor(...borderColor);
-      doc.setLineWidth(0.25);
-      doc.roundedRect(left, y, width, summaryHeight, 1.8, 1.8, 'S');
-      divider(stripY, left, right);
-      text('Total maintenance', left + 3, stripY + 5.5, 9.5, 'bold', primaryDarkColor);
-      rupeeText(
-        `₹${amount(model.footerTotals.maintenanceCents, 0)}`,
-        right - 3,
-        stripY + 5.6,
-        10.5,
-        'bold',
-        primaryDarkColor,
+      expenseFoot.push(
+        ['Adjustments (rounding)', amount(roundOff)],
+        ['Total maintenance', amount(model.footerTotals.maintenanceCents, 0)],
       );
-      y += summaryHeight + 5;
-    } else {
-      card(left, y, width, 9, totalHighlightFillColor, 1.8);
-      text('Total maintenance', left + 3, y + 5.9, 9.5, 'bold', primaryDarkColor);
-      rupeeText(
-        `₹${amount(model.footerTotals.maintenanceCents, 0)}`,
-        right - 3,
-        y + 6,
-        10.5,
-        'bold',
-        primaryDarkColor,
-      );
-      y += 14;
     }
 
-    // ---- Water summary ---------------------------------------------------
+    autoTable(doc, {
+      ...mobileTableBase,
+      startY: y,
+      head: [['Category / Item', 'Amount']],
+      body: expenseBody,
+      foot: expenseFoot,
+      columnStyles: { 1: { cellWidth: 28, halign: 'right' } },
+      didParseCell: ({ cell, column, row, section }) => {
+        if (section !== 'body' && column.index === 1) {
+          cell.styles.halign = 'right';
+        }
+        if (section === 'foot' && roundOff !== 0) {
+          if (row.index === 0) {
+            cell.styles.fillColor = subtleRowFillColor;
+            cell.styles.textColor = textColor;
+          } else if (row.index === 1) {
+            cell.styles.fillColor = subtleRowFillColor;
+            cell.styles.textColor = mutedColor;
+            cell.styles.fontStyle = 'normal';
+          } else if (row.index === 2) {
+            cell.styles.fillColor = [215, 232, 222];
+            cell.styles.textColor = primaryDarkColor;
+            cell.styles.fontSize = 8;
+          }
+        }
+      },
+    });
+    y = tableEnd() + 4.5;
+
+    // ---- 4. Water meter summary table (when applicable) ------------------
     const hasMeterReadings =
       model.waterSummary.totalPreviousReading > 0 ||
       model.waterSummary.totalCurrentReading > 0 ||
@@ -1216,35 +1192,80 @@ export class BillPdfService {
     if (hasMeterReadings || hasWaterUsage) {
       y = heading(hasMeterReadings ? 'Water meter summary' : 'Water usage summary', y);
       const rate = model.waterSummary.effectiveUnitRateCents;
-      const waterRows: [string, string][] = [];
-      if (hasMeterReadings) {
-        waterRows.push(
-          [
-            `${model.waterSummary.previousMonth || 'Previous'} reading`,
-            formatPdfReading(model.waterSummary.totalPreviousReading),
-          ],
-          [
-            `${model.waterSummary.currentMonth} reading`,
-            formatPdfReading(model.waterSummary.totalCurrentReading),
-          ],
-        );
-      }
-      waterRows.push(
-        [`Consumed (${unit})`, formatPdfReading(model.waterSummary.totalConsumption)],
-        ['Water charges', `₹${amount(model.waterSummary.totalChargesCents)}`],
-        ['Unit rate', rate === null ? '—' : `₹${amount(rate)} / ${unit}`],
-      );
-      const boxHeight = waterRows.length * 5.6 + 3;
-      card(left, y, width, boxHeight, subtleRowFillColor, 1.8);
-      let rowY = y + 6;
-      for (const [label, value] of waterRows) {
-        rowY = keyValue(label, value, rowY, { valueColor: textColor });
-        rowY += 0.5;
-      }
-      y += boxHeight + 3.5;
+      const rateText = rate === null ? '—' : `₹${amount(rate)} / ${unit}`;
+      const waterCurrencyTexts = new Map<string, string>();
+      const waterChargeColumn = hasMeterReadings ? 3 : 1;
+      const waterRateColumn = hasMeterReadings ? 4 : 2;
+      const waterHead = hasMeterReadings
+        ? [
+            [
+              `${model.waterSummary.previousMonth || 'Prev'}`,
+              `${model.waterSummary.currentMonth}`,
+              `Used (${unit})`,
+              'Charges',
+              'Unit rate',
+            ],
+          ]
+        : [[`Used (${unit})`, 'Charges', 'Unit rate']];
+      const waterBody = hasMeterReadings
+        ? [
+            [
+              formatPdfReading(model.waterSummary.totalPreviousReading),
+              formatPdfReading(model.waterSummary.totalCurrentReading),
+              formatPdfReading(model.waterSummary.totalConsumption),
+              `₹${amount(model.waterSummary.totalChargesCents)}`,
+              rateText,
+            ],
+          ]
+        : [
+            [
+              formatPdfReading(model.waterSummary.totalConsumption),
+              `₹${amount(model.waterSummary.totalChargesCents)}`,
+              rateText,
+            ],
+          ];
+
+      autoTable(doc, {
+        ...mobileTableBase,
+        startY: y,
+        head: waterHead,
+        body: waterBody,
+        styles: { ...mobileTableBase.styles, fontSize: 6.9, cellPadding: 1.2, halign: 'center' },
+        headStyles: { ...mobileTableBase.headStyles, fontSize: 6.7, cellPadding: 1.2, halign: 'center' },
+        didParseCell: ({ cell, column, row, section }) => {
+          if (
+            section === 'body' &&
+            (column.index === waterChargeColumn ||
+              (column.index === waterRateColumn && rate !== null))
+          ) {
+            const cellText = cell.text.join('\n');
+            waterCurrencyTexts.set(`${row.index}:${column.index}`, cellText);
+            cell.text = [''];
+          }
+        },
+        didDrawCell: ({ cell, column, row, section }) => {
+          if (section !== 'body') {
+            return;
+          }
+          const cellText = waterCurrencyTexts.get(`${row.index}:${column.index}`);
+          if (cellText) {
+            this.drawTextWithRupee(
+              doc,
+              cellText,
+              cell.x + cell.width / 2,
+              cell.y + cell.height / 2 + cell.styles.fontSize * 0.3528 * 0.35,
+              cell.styles.fontSize,
+              'normal',
+              textColor,
+              'center',
+            );
+          }
+        },
+      });
+      y = tableEnd() + 3.5;
     }
 
-    // ---- Calculation notes ----------------------------------------------
+    // ---- 5. Calculation notes --------------------------------------------
     const noteParts: string[] = [];
     if (model.commonExpenseTotalCents > 0 && flatCount > 0) {
       noteParts.push(
@@ -1252,19 +1273,22 @@ export class BillPdfService {
       );
     }
     if (noteParts.length > 0) {
-      const noteLines = wrap(noteParts.join(' '), width - 8, 7.8, 'normal');
-      const noteHeight = noteLines.length * 3.7 + 4.8;
-      card(left, y, width, noteHeight, subtleRowFillColor, 1.5);
+      const noteLines = wrap(noteParts.join(' '), width - 7, 7.2, 'normal');
+      const noteHeight = noteLines.length * 3.5 + 4;
+      y = ensureSpace(y, noteHeight + 3);
+      doc.setFillColor(...subtleRowFillColor);
+      doc.setDrawColor(...borderColor);
+      doc.setLineWidth(0.2);
+      doc.roundedRect(left, y, width, noteHeight, 1.4, 1.4, 'FD');
       doc.setFillColor(...primaryColor);
-      doc.rect(left, y + 1.4, 0.9, noteHeight - 2.8, 'F');
+      doc.rect(left, y + 1.2, 0.9, noteHeight - 2.4, 'F');
       noteLines.forEach((line, index) =>
-        rupeeText(line, left + 3.5, y + 5 + index * 3.7, 7.8, 'normal', mutedColor, 'left'),
+        rupeeText(line, left + 3.2, y + 4.4 + index * 3.5, 7.2, 'normal', mutedColor, 'left'),
       );
-      y += noteHeight + 3.5;
+      y += noteHeight + 4;
     }
-    y += 3.5;
 
-    // ---- Flat-wise cards -------------------------------------------------
+    // ---- 6. Flat-wise table ----------------------------------------------
     const extraColumns = model.additionalColumns.filter((column) =>
       Object.values(column.amountsCents).some((cents) => cents !== 0),
     );
@@ -1273,117 +1297,149 @@ export class BillPdfService {
     const showCommonColumn =
       model.commonExpenseTotalCents > 0 || model.footerTotals.commonChargesCents > 0;
 
-    y = heading('Flat-wise maintenance', y, 'Amounts in ₹');
-
-    const flatCard = (
-      title: string,
-      totalText: string,
-      rows: [string, string][],
-      highlight: boolean,
-    ): void => {
-      const headerHeight = 10.5;
-      const lineStep = 5.4;
-      const measuredRows = rows.map(([label, value]) => {
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(8.8);
-        const valueWidth = doc.getTextWidth(value) + 3;
-        const lines = wrap(label, Math.max(20, width - 7 - valueWidth - 2), 8.5, 'normal');
-        return { lines, value };
-      });
-      const totalRowLines = measuredRows.reduce((sum, item) => sum + item.lines.length, 0);
-      const height = headerHeight + totalRowLines * lineStep + 3;
-
-      const highlightHeaderFill: RgbColor = [215, 232, 222];
-      card(left, y, width, height, [255, 255, 255], 2);
-      doc.setFillColor(...(highlight ? highlightHeaderFill : alternateFillColor));
-      doc.roundedRect(left + 0.1, y + 0.1, width - 0.2, headerHeight, 2, 2, 'F');
-      doc.rect(left + 0.1, y + headerHeight - 2.5, width - 0.2, 2.6, 'F');
-      doc.setDrawColor(...(highlight ? primaryColor : borderColor));
-      doc.setLineWidth(highlight ? 0.35 : 0.25);
-      doc.roundedRect(left, y, width, height, 2, 2, 'S');
-      divider(y + headerHeight, left, right);
-      text(title, left + 3.5, y + 6.9, 10.5, 'bold', brandInkColor);
-      rupeeText(totalText, right - 3.5, y + 7, 11, 'bold', primaryDarkColor);
-      let rowY = y + headerHeight + 4.8;
-      for (const item of measuredRows) {
-        text(item.lines, left + 3.5, rowY, 8.5, 'normal', mutedColor);
-        rupeeText(item.value, right - 3.5, rowY, 8.8, 'normal', textColor);
-        rowY += item.lines.length * lineStep;
-      }
-      y += height + 3;
-    };
-
-    for (const flat of model.flatRows) {
-      const rows: [string, string][] = [];
-      if (hasMeterReadings) {
-        rows.push(
-          [
-            'Meter reading',
-            `${formatPdfReading(flat.previousReading)} to ${formatPdfReading(flat.currentReading)}`,
-          ],
-          [`Used (${unit})`, formatPdfReading(flat.consumption)],
-        );
-      } else if (hasWaterUsage) {
-        rows.push([`Used (${unit})`, formatPdfReading(flat.consumption)]);
-      }
-      if (showWaterColumn) {
-        rows.push(['Water', `₹${amount(flat.waterChargesCents)}`]);
-      }
-      if (showCommonColumn) {
-        rows.push(['Common', `₹${amount(flat.commonChargesCents)}`]);
-      }
-      for (const column of extraColumns) {
-        rows.push([column.label, `₹${amount(column.amountsCents[flat.flatId] ?? 0)}`]);
-      }
-      flatCard(
-        `Flat ${flat.flatNumber}`,
-        `₹${amount(flat.displayedMaintenanceCents, 0)}`,
-        rows,
-        false,
-      );
-    }
-
-    const totalRows: [string, string][] = [];
-    if (hasMeterReadings || hasWaterUsage) {
-      totalRows.push([
-        `Used (${unit})`,
-        formatPdfReading(model.flatRows.reduce((total, flat) => total + flat.consumption, 0)),
-      ]);
+    const flatHead: string[] = ['Flat'];
+    if (hasMeterReadings) {
+      flatHead.push('Prev', 'Curr', `Used\n(${unit})`);
+    } else if (hasWaterUsage) {
+      flatHead.push(`Used\n(${unit})`);
     }
     if (showWaterColumn) {
-      totalRows.push(['Water', `₹${amount(model.footerTotals.waterChargesCents)}`]);
+      flatHead.push('Water');
     }
     if (showCommonColumn) {
-      totalRows.push(['Common', `₹${amount(model.footerTotals.commonChargesCents)}`]);
+      flatHead.push('Common');
     }
     for (const column of extraColumns) {
-      const sum = Object.values(column.amountsCents).reduce((total, cents) => total + cents, 0);
-      totalRows.push([column.label, `₹${amount(sum)}`]);
+      flatHead.push(column.label);
     }
-    flatCard('All flats', `₹${amount(model.footerTotals.maintenanceCents, 0)}`, totalRows, true);
-    y += 2;
+    const totalColumnIndex = flatHead.length;
+    flatHead.push('Total');
 
-    // ---- Comments --------------------------------------------------------
+    const totalConsumption = model.flatRows.reduce((total, flat) => total + flat.consumption, 0);
+    const flatBody = model.flatRows.map((flat) => {
+      const row: string[] = [flat.flatNumber];
+      if (hasMeterReadings) {
+        row.push(
+          formatPdfReading(flat.previousReading),
+          formatPdfReading(flat.currentReading),
+          formatPdfReading(flat.consumption),
+        );
+      } else if (hasWaterUsage) {
+        row.push(formatPdfReading(flat.consumption));
+      }
+      if (showWaterColumn) {
+        row.push(amount(flat.waterChargesCents));
+      }
+      if (showCommonColumn) {
+        row.push(amount(flat.commonChargesCents));
+      }
+      for (const column of extraColumns) {
+        row.push(amount(column.amountsCents[flat.flatId] ?? 0));
+      }
+      row.push(amount(flat.displayedMaintenanceCents, 0));
+      return row;
+    });
+
+    const flatFoot: string[] = ['All flats'];
+    if (hasMeterReadings) {
+      flatFoot.push('', '', formatPdfReading(totalConsumption));
+    } else if (hasWaterUsage) {
+      flatFoot.push(formatPdfReading(totalConsumption));
+    }
+    if (showWaterColumn) {
+      flatFoot.push(amount(model.footerTotals.waterChargesCents));
+    }
+    if (showCommonColumn) {
+      flatFoot.push(amount(model.footerTotals.commonChargesCents));
+    }
+    for (const column of extraColumns) {
+      const colSum = Object.values(column.amountsCents).reduce((total, cents) => total + cents, 0);
+      flatFoot.push(amount(colSum));
+    }
+    flatFoot.push(amount(model.footerTotals.maintenanceCents, 0));
+
+    const denseCols = flatHead.length >= 9;
+    const compactCols = flatHead.length >= 7;
+    const flatFontSize = denseCols ? 5.2 : compactCols ? 5.8 : 6.8;
+    const flatTotalSize = denseCols ? 5.8 : compactCols ? 6.4 : 7.4;
+    const flatPadding = denseCols ? 0.75 : compactCols ? 0.95 : 1.25;
+
+    y = heading('Flat-wise maintenance', y, 'Amounts in ₹');
+    autoTable(doc, {
+      ...mobileTableBase,
+      startY: y,
+      styles: {
+        ...mobileTableBase.styles,
+        fontSize: flatFontSize,
+        cellPadding: flatPadding,
+        overflow: 'linebreak',
+      },
+      headStyles: {
+        ...mobileTableBase.headStyles,
+        fontSize: flatFontSize,
+        cellPadding: flatPadding,
+        overflow: 'linebreak',
+      },
+      footStyles: {
+        ...mobileTableBase.footStyles,
+        fontSize: flatFontSize,
+        cellPadding: flatPadding,
+      },
+      alternateRowStyles: { fillColor: subtleRowFillColor },
+      head: [flatHead],
+      body: flatBody,
+      foot: [flatFoot],
+      columnStyles: { 0: { minCellWidth: 14 } },
+      didParseCell: ({ cell, column, section }) => {
+        cell.styles.halign = column.index === 0 ? 'left' : 'right';
+        if (section === 'body') {
+          if (column.index === 0) {
+            cell.styles.fontStyle = 'bold';
+            cell.styles.textColor = brandInkColor;
+          }
+          if (column.index === totalColumnIndex) {
+            cell.styles.fontStyle = 'bold';
+            cell.styles.fontSize = flatTotalSize;
+            cell.styles.textColor = primaryDarkColor;
+            cell.styles.fillColor = totalHighlightFillColor;
+          }
+        } else if (section === 'foot') {
+          if (column.index === totalColumnIndex) {
+            cell.styles.fontSize = flatTotalSize;
+            cell.styles.textColor = primaryDarkColor;
+            cell.styles.fillColor = [215, 232, 222];
+          }
+        }
+      },
+    });
+    y = tableEnd() + 4.5;
+
+    // ---- 7. Monthly comments (when applicable) ---------------------------
     if (model.comment) {
-      const lines = wrap(model.comment, width - 9, 8.8, 'normal');
-      const height = 10 + lines.length * 4.1;
-      card(left, y, width, height, subtleRowFillColor, 1.8);
+      const lines = wrap(model.comment, width - 8, 7.8, 'normal');
+      const height = 9 + lines.length * 3.7;
+      y = ensureSpace(y, Math.min(height, 24));
+      doc.setFillColor(...subtleRowFillColor);
+      doc.setDrawColor(...borderColor);
+      doc.setLineWidth(0.2);
+      doc.roundedRect(left, y, width, height, 1.5, 1.5, 'FD');
       doc.setFillColor(...primaryColor);
-      doc.rect(left, y + 1.5, 1, height - 3, 'F');
-      text('Monthly comments', left + 4, y + 5.6, 8.8, 'bold', primaryColor);
-      text(lines, left + 4, y + 10.6, 8.8, 'normal', textColor);
+      doc.rect(left, y + 1.3, 0.9, height - 2.6, 'F');
+      text('Monthly comments', left + 3.5, y + 5, 7.8, 'bold', primaryColor);
+      text(lines, left + 3.5, y + 9.2, 7.8, 'normal', textColor);
       y += height + 4;
     }
 
     // ---- Footer ----------------------------------------------------------
-    y += 2;
+    y = ensureSpace(y, 18);
+    y += 1.5;
     divider(y);
-    const logoSize = 5;
-    this.drawAppLogo(doc, left, y + 3.5, logoSize);
-    text('flatfolio', left + logoSize + 1.8, y + 7.4, 10, 'bold', brandInkColor);
-    text(model.waterSummary.currentMonth, right, y + 7.2, 7.8, 'normal', mutedColor, 'right');
+    const logoSize = 4.6;
+    this.drawAppLogo(doc, left, y + 3.2, logoSize);
+    text('flatfolio', left + logoSize + 1.6, y + 6.9, 9.2, 'bold', brandInkColor);
+    text(model.waterSummary.currentMonth, right, y + 6.7, 7.4, 'normal', mutedColor, 'right');
 
-    let urlSize = 7;
+    let urlSize = 6.8;
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(urlSize);
     while (doc.getTextWidth(model.apartmentUrl) > width && urlSize > 5) {
@@ -1391,10 +1447,10 @@ export class BillPdfService {
       doc.setFontSize(urlSize);
     }
     const urlWidth = doc.getTextWidth(model.apartmentUrl);
-    text(model.apartmentUrl, left, y + 14.4, urlSize, 'normal', primaryColor);
-    doc.link(left, y + 11.2, urlWidth, 4.6, { url: model.apartmentUrl });
+    text(model.apartmentUrl, left, y + 13.2, urlSize, 'normal', primaryColor);
+    doc.link(left, y + 10.2, urlWidth, 4.4, { url: model.apartmentUrl });
 
-    return y + 20;
+    return y + 18;
   }
 
   private isAbortError(error: unknown): boolean {
