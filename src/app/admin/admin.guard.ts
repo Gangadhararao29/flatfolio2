@@ -18,6 +18,3 @@ export const superAdminGuard: CanActivateFn = async () => {
   }
   return permissions.isSuperAdmin(user.uid) ? true : router.parseUrl('/admin');
 };
-
-/** @deprecated Kept as alias for signedInGuard during migration. */
-export const appAdminGuard: CanActivateFn = signedInGuard;

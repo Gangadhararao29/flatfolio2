@@ -4,7 +4,7 @@
 
 Flatfolio helps apartment communities record shared expenses, divide charges across flats, track payments, and keep monthly records in one place. It is a responsive Angular 22 progressive web app backed by Firebase.
 
-**Local test apartment:** [Open test apartment](http://localhost:4200/rCb5gkFF5cLcWC6hgWR8)
+**Local test apartment:** [Open test apartment](http://localhost:4200/Kuf9ARHdAqvcQX1E4Yrw)
 
 <div align="center">
 
@@ -23,8 +23,9 @@ Flatfolio helps apartment communities record shared expenses, divide charges acr
 - **Meter readings** - Record previous and current readings and calculate usage-based allocations.
 - **Custom charge categories** - Configure expense groups and categories for each apartment.
 - **Apartment administration** - Create apartments, generate flat numbers, and manage apartment details.
-- **Editor access codes** - Share secure, rotating codes for authorized monthly bill editing.
-- **CSV export** - Download detailed bill data for reporting and sharing.
+- **Role-based ownership & access** - Google-authenticated apartment admins, ownership transfer requests/invitations, and a Super Admin dashboard.
+- **PDF export** - Generate and share detailed monthly bill PDFs.
+- **Apartment fund tracking** - Track yearly apartment fund contributions and charges.
 - **Recent apartments** - Quickly return to apartments previously opened in the browser.
 - **Installable PWA** - Use the app from supported mobile and desktop browsers.
 
@@ -115,12 +116,12 @@ Enable the following Firebase services:
 - **Firebase Authentication** with the Google provider
 - **Firebase Hosting** if you plan to deploy the app
 
-The default administrator account is configured in two places:
+The Super Admin UID allowlist is configured in two places and must stay synchronized:
 
-- `src/app/admin/admin.page.ts`
-- `firestore.rules`
+- `SUPER_ADMIN_UIDS` in `src/app/app.config.constants.ts`
+- `isSuperAdmin()` in `firestore.rules`
 
-Update `gangadhararao29@gmail.com` to your own verified Google account email in both locations before using the app.
+Update `SUPPORT_EMAIL` in `src/app/app.config.constants.ts` to your support contact email if needed.
 
 > [!IMPORTANT]
 > Firebase web configuration values identify your project and are not service-account credentials. Keep service-account keys and private credentials out of this repository.
@@ -134,7 +135,7 @@ firebase use --add
 firebase deploy --only firestore:rules
 ```
 
-The rules allow public apartment and bill reads while restricting apartment administration to the configured verified administrator. Monthly bill writes require a valid, active apartment editor code.
+The rules allow public `get` reads on apartment links and monthly bills while denying anonymous `list` queries on `/apartments`, and restrict all apartment administration and bill editing to authenticated owners or Super Admins.
 
 ### 4. Start the development server
 
@@ -159,16 +160,6 @@ npm run build
 ```
 
 Build output is written to `dist/flatfolio2/browser`.
-
-## Firebase Emulator
-
-Start the configured Firestore emulator:
-
-```bash
-firebase emulators:start --only firestore
-```
-
-The emulator port configured in `firebase.json` is `9327`.
 
 ## Deploy to Firebase Hosting
 
@@ -196,16 +187,20 @@ The app checks for service-worker updates while it is open and shows a reload pr
 ```text
 src/
   app/
-    admin/              Administrator dashboard and access
-    apartment/          Public apartment bills and editing
-    apartment-admin/    Apartment setup and configuration
+    admin/              Google-authenticated apartment admin dashboard and guards
+    apartment/          Public apartment bills, editor, summary, and PDF export
+    apartment-admin/    Apartment setup, configuration, ownership requests, and audit history
+    fund/               Yearly Apartment Fund tracking
     home/               Landing page
     models/             Shared application models
-    services/           Firebase, billing, and data services
+    services/           Firebase, billing, permissions, and data services
+    shared/             Shared UI components (confirm dialog, site header)
+    super-admin/        Trusted Super Admin dashboard
     toast/              Notification component
 public/
   icons/                PWA icons
   fonts/                App fonts
+tests/                  Firestore rules and Auth emulator integration tests
 firebase.json           Firebase Hosting and emulator configuration
 firestore.rules         Firestore read and write permissions
 ngsw-config.json        Angular service worker configuration
@@ -216,10 +211,12 @@ ngsw-config.json        Angular service worker configuration
 
 | Collection | Purpose |
 | --- | --- |
-| `apartments` | Apartment profile, flats, groups, and charge categories |
+| `apartments` | Apartment profile, flats, groups, categories, ownership metadata, and status |
 | `apartments/{id}/months` | Monthly bills and payment data |
-| `apartmentEditorTokens` | Active editor codes and token versions |
-| `editorWriteProofs` | Short-lived proof records used by bill editor writes |
+| `apartments/{id}/fundYears` | Yearly apartment fund totals and charges |
+| `apartments/{id}/ownershipRequests` | Ownership access requests |
+| `apartments/{id}/ownershipInvitations` | Direct email ownership invitations |
+| `apartments/{id}/auditLogs` | Append-only audit history for apartment actions |
 
 ## Contributing
 

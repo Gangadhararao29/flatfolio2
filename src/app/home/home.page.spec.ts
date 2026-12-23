@@ -4,11 +4,11 @@ import { HomePage, parseApartmentLookupInput } from './home.page';
 
 describe('apartment lookup parser', () => {
   it('accepts raw apartment IDs and extracts IDs from full URLs', () => {
-    expect(parseApartmentLookupInput('rCb5gkFF5cLcWC6hgWR8')).toBe('rCb5gkFF5cLcWC6hgWR8');
-    expect(parseApartmentLookupInput('https://flatfolio2.web.app/rCb5gkFF5cLcWC6hgWR8?flat=101')).toBe(
-      'rCb5gkFF5cLcWC6hgWR8',
+    expect(parseApartmentLookupInput('Kuf9ARHdAqvcQX1E4Yrw')).toBe('Kuf9ARHdAqvcQX1E4Yrw');
+    expect(parseApartmentLookupInput('https://flatfolio2.web.app/Kuf9ARHdAqvcQX1E4Yrw?flat=101')).toBe(
+      'Kuf9ARHdAqvcQX1E4Yrw',
     );
-    expect(parseApartmentLookupInput('/rCb5gkFF5cLcWC6hgWR8/')).toBe('rCb5gkFF5cLcWC6hgWR8');
+    expect(parseApartmentLookupInput('/Kuf9ARHdAqvcQX1E4Yrw/')).toBe('Kuf9ARHdAqvcQX1E4Yrw');
   });
 
   it('rejects empty, reserved, or malformed inputs', () => {
@@ -46,7 +46,7 @@ describe('HomePage', () => {
     expect(el.querySelector('h1')?.textContent).toContain('Good neighbours deserve');
     expect(el.querySelectorAll('app-site-header .header-actions a')).toHaveLength(1);
     expect(el.querySelector('app-site-header a.admin-link')?.getAttribute('href')).toBe('/admin');
-    expect(el.querySelector('a.btn-hero-demo')?.getAttribute('href')).toBe('/rCb5gkFF5cLcWC6hgWR8');
+    expect(el.querySelector('a.btn-hero-demo')?.getAttribute('href')).toBe('/Kuf9ARHdAqvcQX1E4Yrw');
     expect(el.querySelector('a.btn-hero-demo')?.textContent).toContain('View demo');
     expect(el.querySelector('a.btn-hero-secondary')).toBeNull();
     expect(el.querySelector('input#apartment-lookup')).toBeTruthy();
@@ -74,7 +74,7 @@ describe('HomePage', () => {
     expect(input.getAttribute('aria-invalid')).toBe('true');
     expect(focusSpy).toHaveBeenCalled();
 
-    input.value = 'https://flatfolio2.web.app/rCb5gkFF5cLcWC6hgWR8';
+    input.value = 'https://flatfolio2.web.app/Kuf9ARHdAqvcQX1E4Yrw';
     input.dispatchEvent(new Event('input'));
     fixture.detectChanges();
 
@@ -82,6 +82,6 @@ describe('HomePage', () => {
     form.dispatchEvent(new Event('submit'));
     fixture.detectChanges();
 
-    expect(navigateSpy).toHaveBeenCalledWith(['/', 'rCb5gkFF5cLcWC6hgWR8']);
+    expect(navigateSpy).toHaveBeenCalledWith(['/', 'Kuf9ARHdAqvcQX1E4Yrw']);
   });
 });
