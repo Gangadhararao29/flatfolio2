@@ -43,13 +43,21 @@ export class HomePage {
     {
       version: '2026.12',
       changes: [
+        'Added a super admin dashboard for apartment management and ownership transfers',
+        'Introduced role-based permissions and stronger Firestore access controls',
+        'Added archived-apartment filters, improved transfer feedback, and refined admin UI styles',
+      ],
+    },
+    {
+      version: '2026.11',
+      changes: [
         'Expanded billing with configurable expenses, allocation methods, and tanker multipliers',
         'Added detailed bill summaries and improved PDF exports with rupee support',
         'Refined apartment and admin workflows, payment visibility, and bill sharing',
       ],
     },
     {
-      version: '2026.11',
+      version: '2026.10',
       changes: [
         'Monthly bills with expense category breakdowns & live previews',
         'Pinned flat summary, collection progress, and WhatsApp/PDF sharing',
