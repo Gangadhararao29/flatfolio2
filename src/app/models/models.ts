@@ -3,7 +3,9 @@ import type { Timestamp } from 'firebase/firestore';
 export type AllocationMethod = 'equal' | 'manual' | 'fixed' | 'usage';
 export type ApartmentStatus = 'active' | 'suspended' | 'archived';
 export type OwnershipRequestStatus = 'pending' | 'approved' | 'rejected' | 'cancelled';
-export type AuditActorRole = 'apartment-admin' | 'super-admin';
+export type OwnershipInvitationStatus = 'pending' | 'accepted' | 'cancelled' | 'expired';
+export type OwnershipTransferType = 'request' | 'invitation' | 'super-admin-recovery';
+export type AuditActorRole = 'apartment-admin' | 'super-admin' | 'user';
 
 export interface ExpenseGroup {
   id: string;
@@ -74,6 +76,7 @@ export interface Apartment {
   status: ApartmentStatus;
   createdAt?: Timestamp | Date | null;
   updatedAt?: Timestamp | Date | null;
+  lastOwnershipTransfer?: { type: OwnershipTransferType; id: string } | null;
   /** @deprecated Kept optional for backward compatibility with legacy documents during migration. */
   editorTokenVersion?: number;
 }
@@ -112,6 +115,24 @@ export interface OwnershipRequest {
   reviewedAt?: Timestamp | Date | null;
   reviewedByUid?: string;
   reviewedByEmail?: string;
+}
+
+export interface OwnershipInvitation {
+  id: string;
+  apartmentId: string;
+  invitedEmail: string;
+  createdByUid: string;
+  createdByEmail: string;
+  createdByRole: 'apartment-admin' | 'super-admin';
+  status: OwnershipInvitationStatus;
+  createdAt: Timestamp | Date | null;
+  expiresAt: Timestamp | Date | null;
+  acceptedAt?: Timestamp | Date | null;
+  acceptedByUid?: string;
+  acceptedByEmail?: string;
+  acceptedByName?: string;
+  cancelledAt?: Timestamp | Date | null;
+  cancelledByUid?: string;
 }
 
 export interface ApartmentFundYear {

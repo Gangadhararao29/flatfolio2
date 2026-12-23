@@ -11,7 +11,9 @@
     "emulators": "firebase emulators:start --only auth,firestore",
     "emulators:persisted": "firebase emulators:start --only auth,firestore --import=./emulator-data --export-on-exit=./emulator-data",
     "emulators:export": "firebase emulators:export ./emulator-data --force",
-    "test:rules": "firebase emulators:exec --only firestore \"node --test tests/firestore-rules.test.mjs\""
+    "test:rules": "firebase emulators:exec --only firestore \"node --test tests/firestore-rules.test.mjs\"",
+    "test:integration": "firebase emulators:exec --only auth,firestore \"node --test tests/auth-emulator-integration.test.mjs\"",
+    "test:emulators": "firebase emulators:exec --only auth,firestore \"node --test tests/firestore-rules.test.mjs tests/auth-emulator-integration.test.mjs\""
   },
   "private": true,
   "packageManager": "npm@11.17.0",

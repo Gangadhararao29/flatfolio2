@@ -12,9 +12,10 @@ import {
   House,
   isExpenseGroup,
   isQuantityRateCategory,
+  OwnershipInvitation,
   OwnershipRequest,
 } from '../models/models';
-import { DataService } from '../services/data.service';
+import { DataService, isValidEmailFormat, normalizeEmail } from '../services/data.service';
 import { currentMonthId, isValidMonthId } from '../services/month-utils';
 import { PermissionService } from '../services/permission.service';
 import { ConfirmDialogComponent } from '../shared/confirm-dialog/confirm-dialog.component';
@@ -90,6 +91,11 @@ export class ApartmentAdminPage implements OnInit {
   protected readonly groups = signal<ExpenseGroup[]>([]);
   protected readonly categories = signal<ChargeCategory[]>([]);
   protected readonly ownershipRequests = signal<OwnershipRequest[]>([]);
+  protected readonly ownershipInvitations = signal<OwnershipInvitation[]>([]);
+  protected readonly showDirectInviteForm = signal(false);
+  protected inviteEmail = '';
+  protected inviteConfirmed = false;
+  protected readonly inviteEmailError = signal('');
   protected readonly auditLogs = signal<AuditLog[]>([]);
   protected readonly unauthorized = signal(false);
   protected readonly loading = signal(false);
@@ -107,6 +113,9 @@ export class ApartmentAdminPage implements OnInit {
 
   protected readonly pendingOwnershipRequests = computed(() =>
     this.ownershipRequests().filter((req) => req.status === 'pending'),
+  );
+  protected readonly pendingOwnershipInvitations = computed(() =>
+    this.ownershipInvitations().filter((inv) => inv.status === 'pending'),
   );
 
   protected name = '';
@@ -521,6 +530,109 @@ export class ApartmentAdminPage implements OnInit {
     }).format(date);
   }
 
+  protected isInvitationExpired(inv: OwnershipInvitation): boolean {
+    if (!inv.expiresAt) return false;
+    const expMs = inv.expiresAt instanceof Timestamp ? inv.expiresAt.toMillis() : inv.expiresAt.getTime();
+    return expMs <= Date.now();
+  }
+
+  protected openDirectInviteForm(): void {
+    this.showDirectInviteForm.set(true);
+    this.inviteEmail = '';
+    this.inviteConfirmed = false;
+    this.inviteEmailError.set('');
+  }
+
+  protected closeDirectInviteForm(): void {
+    this.showDirectInviteForm.set(false);
+    this.inviteEmail = '';
+    this.inviteConfirmed = false;
+    this.inviteEmailError.set('');
+  }
+
+  protected async submitDirectEmailInvite(): Promise<void> {
+    const apartment = this.apartment();
+    if (!apartment) {
+      return;
+    }
+    const normalized = normalizeEmail(this.inviteEmail);
+    if (!isValidEmailFormat(normalized)) {
+      this.inviteEmailError.set('Enter a valid Gmail/email address.');
+      return;
+    }
+    if (!this.inviteConfirmed) {
+      this.inviteEmailError.set('Please confirm that you have verified the email address and understand the warning.');
+      return;
+    }
+    this.inviteEmailError.set('');
+    this.error.set('');
+    this.notice.set('');
+    this.saving.set(true);
+    try {
+      await this.data.createOwnershipInvitation(apartment, normalized);
+      this.closeDirectInviteForm();
+      this.notice.set(
+        `Invitation created for ${normalized}. Ownership will not transfer until they sign in with that exact Google account and accept.`,
+      );
+      await this.refreshOwnershipData(apartment.id);
+    } catch (error) {
+      this.showError('Could not create ownership invitation.', error);
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  protected copyInvitationLink(invitation: OwnershipInvitation): void {
+    const apartment = this.apartment();
+    if (!apartment) {
+      return;
+    }
+    const url = `${window.location.origin}/${apartment.id}?invite=${invitation.id}`;
+    this.copyText(url, 'Invitation link copied. Share it with the invited recipient.');
+  }
+
+  protected requestCancelInvitation(invitation: OwnershipInvitation): void {
+    const apartment = this.apartment();
+    if (!apartment) {
+      return;
+    }
+    this.openConfirm({
+      title: `Cancel invitation for ${invitation.invitedEmail}?`,
+      message: 'The recipient will no longer be able to use this invitation to accept ownership.',
+      confirmLabel: 'Cancel invitation',
+      destructive: true,
+      action: async () => {
+        this.saving.set(true);
+        try {
+          await this.data.cancelOwnershipInvitation(apartment, invitation.id);
+          this.notice.set(`Cancelled invitation for ${invitation.invitedEmail}.`);
+          await this.refreshOwnershipData(apartment.id);
+        } catch (error) {
+          this.showError('Could not cancel invitation.', error);
+        } finally {
+          this.saving.set(false);
+        }
+      },
+    });
+  }
+
+  protected async markInvitationExpired(invitation: OwnershipInvitation): Promise<void> {
+    const apartment = this.apartment();
+    if (!apartment) {
+      return;
+    }
+    this.saving.set(true);
+    try {
+      await this.data.markOwnershipInvitationExpired(apartment, invitation.id);
+      this.notice.set(`Marked invitation for ${invitation.invitedEmail} as expired.`);
+      await this.refreshOwnershipData(apartment.id);
+    } catch (error) {
+      this.showError('Could not update invitation status.', error);
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
   protected requestDeleteApartment(): void {
     const apartment = this.apartment();
     if (!apartment) {
@@ -592,6 +704,17 @@ export class ApartmentAdminPage implements OnInit {
     } finally {
       this.saving.set(false);
     }
+  }
+
+  private async refreshOwnershipData(apartmentId: string): Promise<void> {
+    const [requests, invitations, logs] = await Promise.all([
+      this.data.listOwnershipRequests(apartmentId).catch(() => []),
+      this.data.listOwnershipInvitations(apartmentId).catch(() => []),
+      this.data.listAuditLogs(apartmentId).catch(() => []),
+    ]);
+    this.ownershipRequests.set(requests);
+    this.ownershipInvitations.set(invitations);
+    this.auditLogs.set(logs);
   }
 
   private async refreshAuditLogs(apartmentId: string): Promise<void> {
@@ -690,11 +813,13 @@ export class ApartmentAdminPage implements OnInit {
       this.detailsDirty.set(false);
       this.billingDirty.set(false);
 
-      const [requests, logs] = await Promise.all([
+      const [requests, invitations, logs] = await Promise.all([
         this.data.listOwnershipRequests(apartmentId).catch(() => []),
+        this.data.listOwnershipInvitations(apartmentId).catch(() => []),
         this.data.listAuditLogs(apartmentId).catch(() => []),
       ]);
       this.ownershipRequests.set(requests);
+      this.ownershipInvitations.set(invitations);
       this.auditLogs.set(logs);
     } catch (error) {
       this.showError('Could not load the apartment.', error);

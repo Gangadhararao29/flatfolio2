@@ -1,7 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import {
   collection,
-  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -9,7 +8,6 @@ import {
   query,
   runTransaction,
   serverTimestamp,
-  setDoc,
   Timestamp,
   updateDoc,
   where,
@@ -30,12 +28,25 @@ import {
   isApartmentStatus,
   isExpenseGroup,
   MonthlyBill,
+  OwnershipInvitation,
+  OwnershipInvitationStatus,
   OwnershipRequest,
   OwnershipRequestStatus,
 } from '../models/models';
 import { firebaseAuth, firestoreDb } from './firebase';
 import { currentMonthId, isValidMonthId } from './month-utils';
 import { PermissionService } from './permission.service';
+
+export const DEFAULT_INVITATION_EXPIRY_DAYS = 7;
+
+export function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+export function isValidEmailFormat(email: string): boolean {
+  const normalized = normalizeEmail(email);
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized) && normalized.length <= 254;
+}
 
 function legacyExpenseGroupId(
   value: unknown,
@@ -149,6 +160,9 @@ export function normalizeApartment(id: string, data: Record<string, unknown>): A
     status: isApartmentStatus(data['status']) ? data['status'] : 'active',
     createdAt: (data['createdAt'] as Timestamp | Date | undefined) ?? null,
     updatedAt: (data['updatedAt'] as Timestamp | Date | undefined) ?? null,
+    ...(typeof data['lastOwnershipTransfer'] === 'object' && data['lastOwnershipTransfer'] !== null
+      ? { lastOwnershipTransfer: data['lastOwnershipTransfer'] as Apartment['lastOwnershipTransfer'] }
+      : {}),
     ...(Number.isSafeInteger(version) && Number(version) >= 0 ? { editorTokenVersion: Number(version) } : {}),
   };
 }
@@ -339,22 +353,67 @@ export class DataService {
   }
 
   async deleteApartment(apartmentId: string): Promise<void> {
-    const monthsSnap = await getDocs(collection(firestoreDb, 'apartments', apartmentId, 'months'));
-    const refs = [
+    const user = this.requireSignedInUser();
+    if (!this.permissions.isSuperAdmin(user.uid)) {
+      throw new Error('Only Super Admin can permanently delete an apartment.');
+    }
+
+    const [monthsSnap, fundSnap, reqSnap, invSnap, auditSnap] = await Promise.all([
+      getDocs(collection(firestoreDb, 'apartments', apartmentId, 'months')),
+      getDocs(collection(firestoreDb, 'apartments', apartmentId, 'fund')),
+      getDocs(collection(firestoreDb, 'apartments', apartmentId, 'ownershipRequests')),
+      getDocs(collection(firestoreDb, 'apartments', apartmentId, 'ownershipInvitations')),
+      getDocs(collection(firestoreDb, 'apartments', apartmentId, 'auditLogs')),
+    ]);
+
+    const chargeSnaps = await Promise.all(
+      fundSnap.docs.map((yearDoc) =>
+        getDocs(collection(firestoreDb, 'apartments', apartmentId, 'fund', yearDoc.id, 'charges')),
+      ),
+    );
+
+    const subcollectionRefs = [
       ...monthsSnap.docs.map((item) => item.ref),
-      doc(firestoreDb, 'apartments', apartmentId),
+      ...chargeSnaps.flatMap((snap) => snap.docs.map((item) => item.ref)),
+      ...fundSnap.docs.map((item) => item.ref),
+      ...reqSnap.docs.map((item) => item.ref),
+      ...invSnap.docs.map((item) => item.ref),
     ];
 
-    for (let index = 0; index < refs.length; index += 450) {
+    // Delete non-audit subcollections first in chunks.
+    for (let index = 0; index < subcollectionRefs.length; index += 450) {
       const batch = writeBatch(firestoreDb);
-      for (const ref of refs.slice(index, index + 450)) {
+      for (const ref of subcollectionRefs.slice(index, index + 450)) {
         batch.delete(ref);
       }
       await batch.commit();
     }
+
+    // Delete auditLogs together with the parent apartment doc so rules can verify
+    // !existsAfter(/apartments/{apartmentId}) for audit log cleanup.
+    const auditRefs = auditSnap.docs.map((item) => item.ref);
+    const aptRef = doc(firestoreDb, 'apartments', apartmentId);
+    if (auditRefs.length <= 449) {
+      const finalBatch = writeBatch(firestoreDb);
+      for (const ref of auditRefs) {
+        finalBatch.delete(ref);
+      }
+      finalBatch.delete(aptRef);
+      await finalBatch.commit();
+    } else {
+      // For very large audit histories, delete apartment last alongside the final chunk.
+      // Note: Firestore rules require !existsAfter(aptRef) for auditLog delete, so we keep
+      // the parent deletion in the same batch when <= 449 logs.
+      const finalBatch = writeBatch(firestoreDb);
+      for (const ref of auditRefs.slice(0, 449)) {
+        finalBatch.delete(ref);
+      }
+      finalBatch.delete(aptRef);
+      await finalBatch.commit();
+    }
   }
 
-  // ===== Ownership Transfer Requests =====
+  // ===== Ownership Transfer Requests (Default Workflow) =====
 
   async createOwnershipRequest(apartment: Apartment): Promise<string> {
     const user = this.requireSignedInUser();
@@ -376,13 +435,26 @@ export class DataService {
     }
 
     const reqRef = doc(collection(firestoreDb, 'apartments', apartment.id, 'ownershipRequests'));
-    await setDoc(reqRef, {
+    const batch = writeBatch(firestoreDb);
+    batch.set(reqRef, {
       requesterUid: user.uid,
       requesterEmail: user.email ?? '',
       requesterName: user.displayName ?? user.email ?? 'User',
       status: 'pending' as OwnershipRequestStatus,
       createdAt: serverTimestamp(),
     });
+    this.addAuditLogToBatch(batch, apartment.id, {
+      actorRole: this.permissions.isSuperAdmin(user.uid) ? 'super-admin' : 'user',
+      action: 'ownership_request_submitted',
+      entityType: 'ownershipRequest',
+      entityId: reqRef.id,
+      description: `Ownership access requested by ${user.email || user.uid}`,
+      changes: {
+        requesterUid: user.uid,
+        requesterEmail: user.email ?? '',
+      },
+    });
+    await batch.commit();
     return reqRef.id;
   }
 
@@ -448,23 +520,30 @@ export class DataService {
     decision: 'approved' | 'rejected',
   ): Promise<void> {
     const user = this.requireSignedInUser();
-    const role = this.requireActorRole(apartment);
-
-    const pendingSnap = decision === 'approved'
-      ? await getDocs(
-          query(
-            collection(firestoreDb, 'apartments', apartment.id, 'ownershipRequests'),
-            where('status', '==', 'pending'),
-          ),
-        )
-      : null;
-
+    const isSuperAdmin = this.permissions.isSuperAdmin(user.uid);
     const apartmentRef = doc(firestoreDb, 'apartments', apartment.id);
     const requestRef = doc(firestoreDb, 'apartments', apartment.id, 'ownershipRequests', requestId);
     const auditRef = doc(collection(firestoreDb, 'apartments', apartment.id, 'auditLogs'));
 
     await runTransaction(firestoreDb, async (transaction) => {
-      const requestSnap = await transaction.get(requestRef);
+      const [aptSnap, requestSnap] = await Promise.all([
+        transaction.get(apartmentRef),
+        transaction.get(requestRef),
+      ]);
+      if (!aptSnap.exists()) {
+        throw new Error('Apartment no longer exists.');
+      }
+      const aptData = aptSnap.data();
+      const currentAdminUid = String(aptData['adminUid'] ?? '');
+      const currentAdminEmail = String(aptData['adminEmail'] ?? '');
+      const currentStatus = String(aptData['status'] ?? 'active');
+
+      if (!isSuperAdmin && (currentStatus !== 'active' || currentAdminUid !== user.uid)) {
+        throw new Error('You are no longer the active administrator of this apartment.');
+      }
+
+      const role: AuditActorRole = isSuperAdmin ? 'super-admin' : 'apartment-admin';
+
       if (!requestSnap.exists()) {
         throw new Error('Ownership request no longer exists.');
       }
@@ -478,6 +557,9 @@ export class DataService {
       if (!requesterUid) {
         throw new Error('Ownership request is missing a valid requester UID.');
       }
+      if (!isSuperAdmin && requesterUid === user.uid) {
+        throw new Error('You cannot review your own ownership request.');
+      }
 
       if (decision === 'approved') {
         transaction.update(apartmentRef, {
@@ -485,6 +567,7 @@ export class DataService {
           adminEmail: requesterEmail,
           adminName: requesterName,
           updatedAt: serverTimestamp(),
+          lastOwnershipTransfer: { type: 'request', id: requestId },
         });
         transaction.update(requestRef, {
           status: 'approved',
@@ -492,30 +575,19 @@ export class DataService {
           reviewedByUid: user.uid,
           reviewedByEmail: user.email ?? '',
         });
-        if (pendingSnap) {
-          for (const other of pendingSnap.docs) {
-            if (other.id !== requestId) {
-              transaction.update(other.ref, {
-                status: 'rejected',
-                reviewedAt: serverTimestamp(),
-                reviewedByUid: user.uid,
-                reviewedByEmail: user.email ?? '',
-              });
-            }
-          }
-        }
         transaction.set(auditRef, {
           actorUid: user.uid,
           actorEmail: user.email ?? '',
           actorRole: role,
-          action: 'ownership_transferred',
+          action: 'ownership_request_approved',
           entityType: 'apartment',
           entityId: apartment.id,
           timestamp: serverTimestamp(),
-          description: `Transferred ownership from ${apartment.adminEmail || apartment.adminUid} to ${requesterEmail || requesterUid}`,
+          description: `Approved ownership request and transferred ownership from ${currentAdminEmail || currentAdminUid} to ${requesterEmail || requesterUid}`,
           changes: {
-            adminUid: { from: apartment.adminUid, to: requesterUid },
-            adminEmail: { from: apartment.adminEmail, to: requesterEmail },
+            requestId,
+            adminUid: { from: currentAdminUid, to: requesterUid },
+            adminEmail: { from: currentAdminEmail, to: requesterEmail },
           },
         });
       } else {
@@ -534,8 +606,250 @@ export class DataService {
           entityId: requestId,
           timestamp: serverTimestamp(),
           description: `Rejected ownership request from ${requesterEmail || requesterUid}`,
+          changes: {
+            requesterUid,
+            requesterEmail,
+          },
         });
       }
+    });
+  }
+
+  // ===== Direct Email Ownership Invitations (Alternative Workflow) =====
+
+  async createOwnershipInvitation(
+    apartment: Apartment,
+    rawEmail: string,
+    expiresInDays = DEFAULT_INVITATION_EXPIRY_DAYS,
+  ): Promise<string> {
+    const user = this.requireSignedInUser();
+    const role = this.requireActorRole(apartment);
+    const invitedEmail = normalizeEmail(rawEmail);
+
+    if (!isValidEmailFormat(invitedEmail)) {
+      throw new Error('Enter a valid email address.');
+    }
+    if (user.email && normalizeEmail(user.email) === invitedEmail) {
+      throw new Error('You cannot invite your own current email address.');
+    }
+
+    const existingSnap = await getDocs(
+      query(
+        collection(firestoreDb, 'apartments', apartment.id, 'ownershipInvitations'),
+        where('invitedEmail', '==', invitedEmail),
+        where('status', '==', 'pending'),
+      ),
+    );
+    const nowMs = Date.now();
+    const activeExisting = existingSnap.docs.find((item) => {
+      const expiresAt = item.data()['expiresAt'] as Timestamp | undefined;
+      return !expiresAt || expiresAt.toMillis() > nowMs;
+    });
+    if (activeExisting) {
+      throw new Error(`A pending invitation already exists for ${invitedEmail}.`);
+    }
+
+    const expiresAt = Timestamp.fromDate(new Date(nowMs + expiresInDays * 24 * 60 * 60 * 1000));
+    const invRef = doc(collection(firestoreDb, 'apartments', apartment.id, 'ownershipInvitations'));
+    const batch = writeBatch(firestoreDb);
+    batch.set(invRef, {
+      apartmentId: apartment.id,
+      invitedEmail,
+      createdByUid: user.uid,
+      createdByEmail: user.email ?? '',
+      createdByRole: role === 'super-admin' ? 'super-admin' : 'apartment-admin',
+      status: 'pending' as OwnershipInvitationStatus,
+      createdAt: serverTimestamp(),
+      expiresAt,
+    });
+    this.addAuditLogToBatch(batch, apartment.id, {
+      actorRole: role,
+      action: 'ownership_invitation_created',
+      entityType: 'ownershipInvitation',
+      entityId: invRef.id,
+      description: `Created direct ownership invitation for ${invitedEmail}`,
+      changes: {
+        invitedEmail,
+        expiresAt: expiresAt.toDate().toISOString(),
+      },
+    });
+    await batch.commit();
+    return invRef.id;
+  }
+
+  async listOwnershipInvitations(apartmentId: string): Promise<OwnershipInvitation[]> {
+    const snapshot = await getDocs(
+      query(
+        collection(firestoreDb, 'apartments', apartmentId, 'ownershipInvitations'),
+        orderBy('createdAt', 'desc'),
+      ),
+    );
+    return snapshot.docs.map((item) => this.normalizeInvitation(item.id, item.data()));
+  }
+
+  async listMyPendingInvitation(apartmentId: string, email: string): Promise<OwnershipInvitation | null> {
+    const normalized = normalizeEmail(email);
+    if (!normalized) {
+      return null;
+    }
+    const snapshot = await getDocs(
+      query(
+        collection(firestoreDb, 'apartments', apartmentId, 'ownershipInvitations'),
+        where('invitedEmail', '==', normalized),
+        where('status', '==', 'pending'),
+      ),
+    );
+    if (snapshot.empty) {
+      return null;
+    }
+    const invitations = snapshot.docs.map((item) => this.normalizeInvitation(item.id, item.data()));
+    const now = Date.now();
+    const valid = invitations.find((inv) => {
+      if (!inv.expiresAt) return false;
+      const expMs = inv.expiresAt instanceof Timestamp ? inv.expiresAt.toMillis() : inv.expiresAt.getTime();
+      return expMs > now;
+    });
+    return valid ?? invitations[0] ?? null;
+  }
+
+  async getOwnershipInvitation(apartmentId: string, invitationId: string): Promise<OwnershipInvitation | null> {
+    const snap = await getDoc(doc(firestoreDb, 'apartments', apartmentId, 'ownershipInvitations', invitationId));
+    if (!snap.exists()) {
+      return null;
+    }
+    return this.normalizeInvitation(snap.id, snap.data());
+  }
+
+  async cancelOwnershipInvitation(apartment: Apartment, invitationId: string): Promise<void> {
+    const user = this.requireSignedInUser();
+    const role = this.requireActorRole(apartment);
+    const invRef = doc(firestoreDb, 'apartments', apartment.id, 'ownershipInvitations', invitationId);
+    const batch = writeBatch(firestoreDb);
+    batch.update(invRef, {
+      status: 'cancelled' as OwnershipInvitationStatus,
+      cancelledAt: serverTimestamp(),
+      cancelledByUid: user.uid,
+    });
+    this.addAuditLogToBatch(batch, apartment.id, {
+      actorRole: role,
+      action: 'ownership_invitation_cancelled',
+      entityType: 'ownershipInvitation',
+      entityId: invitationId,
+      description: 'Cancelled direct ownership invitation',
+    });
+    await batch.commit();
+  }
+
+  async markOwnershipInvitationExpired(apartment: Apartment, invitationId: string): Promise<void> {
+    const role = this.requireActorRole(apartment);
+    const invRef = doc(firestoreDb, 'apartments', apartment.id, 'ownershipInvitations', invitationId);
+    const batch = writeBatch(firestoreDb);
+    batch.update(invRef, {
+      status: 'expired' as OwnershipInvitationStatus,
+    });
+    this.addAuditLogToBatch(batch, apartment.id, {
+      actorRole: role,
+      action: 'ownership_invitation_expired',
+      entityType: 'ownershipInvitation',
+      entityId: invitationId,
+      description: 'Marked expired ownership invitation as expired',
+    });
+    await batch.commit();
+  }
+
+  async acceptOwnershipInvitation(apartmentId: string, invitationId: string): Promise<void> {
+    const user = this.requireSignedInUser();
+    const userEmail = user.email ? normalizeEmail(user.email) : '';
+    if (!userEmail || !user.emailVerified) {
+      throw new Error('Sign in with a verified Google account to accept this invitation.');
+    }
+
+    const apartmentRef = doc(firestoreDb, 'apartments', apartmentId);
+    const invitationRef = doc(firestoreDb, 'apartments', apartmentId, 'ownershipInvitations', invitationId);
+    const auditRef = doc(collection(firestoreDb, 'apartments', apartmentId, 'auditLogs'));
+
+    await runTransaction(firestoreDb, async (transaction) => {
+      const [aptSnap, invSnap] = await Promise.all([
+        transaction.get(apartmentRef),
+        transaction.get(invitationRef),
+      ]);
+      if (!aptSnap.exists()) {
+        throw new Error('Apartment no longer exists.');
+      }
+      if (!invSnap.exists()) {
+        throw new Error('Ownership invitation no longer exists.');
+      }
+
+      const aptData = aptSnap.data();
+      const invData = invSnap.data();
+      const currentAdminUid = String(aptData['adminUid'] ?? '');
+      const currentAdminEmail = String(aptData['adminEmail'] ?? '');
+      const aptStatus = String(aptData['status'] ?? 'active');
+
+      if (aptStatus !== 'active') {
+        throw new Error('This apartment is not active and cannot transfer ownership.');
+      }
+
+      const invStatus = String(invData['status'] ?? '');
+      if (invStatus === 'accepted') {
+        throw new Error('This invitation has already been accepted.');
+      }
+      if (invStatus === 'cancelled') {
+        throw new Error('This invitation has been cancelled by the administrator.');
+      }
+      if (invStatus !== 'pending') {
+        throw new Error('This invitation is no longer valid.');
+      }
+
+      const invitedEmail = normalizeEmail(String(invData['invitedEmail'] ?? ''));
+      if (userEmail !== invitedEmail) {
+        throw new Error(
+          `This invitation is for ${invitedEmail}. Please sign in with that exact Google account.`,
+        );
+      }
+
+      const expiresAt = invData['expiresAt'] as Timestamp | undefined;
+      if (!expiresAt || expiresAt.toMillis() <= Date.now()) {
+        throw new Error('This invitation has expired.');
+      }
+
+      const createdByUid = String(invData['createdByUid'] ?? '');
+      const createdByRole = String(invData['createdByRole'] ?? 'apartment-admin');
+      if (createdByRole !== 'super-admin' && createdByUid !== currentAdminUid) {
+        throw new Error('The apartment administrator changed after this invitation was created.');
+      }
+
+      const displayName = user.displayName || userEmail;
+
+      transaction.update(apartmentRef, {
+        adminUid: user.uid,
+        adminEmail: userEmail,
+        adminName: displayName,
+        updatedAt: serverTimestamp(),
+        lastOwnershipTransfer: { type: 'invitation', id: invitationId },
+      });
+      transaction.update(invitationRef, {
+        status: 'accepted' as OwnershipInvitationStatus,
+        acceptedAt: serverTimestamp(),
+        acceptedByUid: user.uid,
+        acceptedByEmail: userEmail,
+        acceptedByName: displayName,
+      });
+      transaction.set(auditRef, {
+        actorUid: user.uid,
+        actorEmail: userEmail,
+        actorRole: 'user' as AuditActorRole,
+        action: 'ownership_invitation_accepted',
+        entityType: 'apartment',
+        entityId: apartmentId,
+        timestamp: serverTimestamp(),
+        description: `Accepted direct invitation and transferred ownership from ${currentAdminEmail || currentAdminUid} to ${userEmail}`,
+        changes: {
+          invitationId,
+          adminUid: { from: currentAdminUid, to: user.uid },
+          adminEmail: { from: currentAdminEmail, to: userEmail },
+        },
+      });
     });
   }
 
@@ -545,24 +859,36 @@ export class DataService {
   ): Promise<void> {
     const user = this.requireSignedInUser();
     if (!this.permissions.isSuperAdmin(user.uid)) {
-      throw new Error('Only Super Admin can directly transfer ownership.');
+      throw new Error('Only Super Admin can perform an emergency ownership recovery.');
     }
+    const trimmedUid = target.uid.trim();
+    const normalizedEmail = normalizeEmail(target.email);
+    if (!trimmedUid || trimmedUid.length > 128) {
+      throw new Error('Enter a valid non-empty Firebase Auth UID.');
+    }
+    if (!isValidEmailFormat(normalizedEmail)) {
+      throw new Error('Enter a valid email address.');
+    }
+
+    const recoveryId = crypto.randomUUID();
     const batch = writeBatch(firestoreDb);
     batch.update(doc(firestoreDb, 'apartments', apartment.id), {
-      adminUid: target.uid.trim(),
-      adminEmail: target.email.trim(),
-      adminName: target.name.trim(),
+      adminUid: trimmedUid,
+      adminEmail: normalizedEmail,
+      adminName: target.name.trim() || normalizedEmail,
       updatedAt: serverTimestamp(),
+      lastOwnershipTransfer: { type: 'super-admin-recovery', id: recoveryId },
     });
     this.addAuditLogToBatch(batch, apartment.id, {
       actorRole: 'super-admin',
-      action: 'ownership_transferred',
+      action: 'super_admin_recovery',
       entityType: 'apartment',
       entityId: apartment.id,
-      description: `Super Admin transferred ownership to ${target.email.trim() || target.uid.trim()}`,
+      description: `Super Admin emergency ownership recovery to ${normalizedEmail} (${trimmedUid})`,
       changes: {
-        adminUid: { from: apartment.adminUid, to: target.uid.trim() },
-        adminEmail: { from: apartment.adminEmail, to: target.email.trim() },
+        recoveryId,
+        adminUid: { from: apartment.adminUid, to: trimmedUid },
+        adminEmail: { from: apartment.adminEmail, to: normalizedEmail },
       },
     });
     await batch.commit();
@@ -743,6 +1069,26 @@ export class DataService {
   }
 
   // ===== Helpers =====
+
+  private normalizeInvitation(id: string, data: Record<string, unknown>): OwnershipInvitation {
+    return {
+      id,
+      apartmentId: String(data['apartmentId'] ?? ''),
+      invitedEmail: String(data['invitedEmail'] ?? ''),
+      createdByUid: String(data['createdByUid'] ?? ''),
+      createdByEmail: String(data['createdByEmail'] ?? ''),
+      createdByRole: (data['createdByRole'] as 'apartment-admin' | 'super-admin') ?? 'apartment-admin',
+      status: (data['status'] as OwnershipInvitationStatus) ?? 'pending',
+      createdAt: (data['createdAt'] as Timestamp | Date | undefined) ?? null,
+      expiresAt: (data['expiresAt'] as Timestamp | Date | undefined) ?? null,
+      acceptedAt: (data['acceptedAt'] as Timestamp | Date | undefined) ?? null,
+      acceptedByUid: typeof data['acceptedByUid'] === 'string' ? data['acceptedByUid'] : undefined,
+      acceptedByEmail: typeof data['acceptedByEmail'] === 'string' ? data['acceptedByEmail'] : undefined,
+      acceptedByName: typeof data['acceptedByName'] === 'string' ? data['acceptedByName'] : undefined,
+      cancelledAt: (data['cancelledAt'] as Timestamp | Date | undefined) ?? null,
+      cancelledByUid: typeof data['cancelledByUid'] === 'string' ? data['cancelledByUid'] : undefined,
+    };
+  }
 
   private requireSignedInUser() {
     const user = firebaseAuth.currentUser;

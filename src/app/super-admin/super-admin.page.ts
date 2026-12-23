@@ -2,8 +2,8 @@ import { Component, computed, inject, OnInit, signal, viewChild } from '@angular
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Timestamp } from 'firebase/firestore';
-import { Apartment, ApartmentStatus } from '../models/models';
-import { DataService } from '../services/data.service';
+import { Apartment, ApartmentStatus, AuditLog, OwnershipInvitation, OwnershipRequest } from '../models/models';
+import { DataService, isValidEmailFormat, normalizeEmail } from '../services/data.service';
 import { formatPaiseAsRupees } from '../services/fund-utils';
 import { PermissionService } from '../services/permission.service';
 import { ConfirmDialogComponent } from '../shared/confirm-dialog/confirm-dialog.component';
@@ -15,6 +15,9 @@ interface ApartmentRow {
   latestFundYear: number | null;
   latestFundTotalPaise: number;
   latestActivity: Timestamp | Date | null;
+  pendingRequests: OwnershipRequest[];
+  pendingInvitations: OwnershipInvitation[];
+  auditLogs: AuditLog[];
 }
 
 interface PendingConfirm {
@@ -45,6 +48,10 @@ export class SuperAdminPage implements OnInit {
   protected readonly pendingConfirm = signal<PendingConfirm | null>(null);
 
   protected readonly transferTarget = signal<Apartment | null>(null);
+  protected readonly transferMode = signal<'invite' | 'recovery'>('invite');
+  protected readonly detailsRow = signal<ApartmentRow | null>(null);
+  protected inviteEmail = '';
+  protected inviteConfirmed = false;
   protected transferUid = '';
   protected transferEmail = '';
   protected transferName = '';
@@ -55,6 +62,12 @@ export class SuperAdminPage implements OnInit {
   );
   protected readonly suspendedApartments = computed(() =>
     this.rows().filter((r) => r.apartment.status === 'suspended').length,
+  );
+  protected readonly totalPendingRequests = computed(() =>
+    this.rows().reduce((sum, r) => sum + r.pendingRequests.length, 0),
+  );
+  protected readonly totalPendingInvitations = computed(() =>
+    this.rows().reduce((sum, r) => sum + r.pendingInvitations.length, 0),
   );
   protected readonly totalFlats = computed(() =>
     this.rows().reduce((sum, r) => sum + r.apartment.houses.length, 0),
@@ -121,8 +134,11 @@ export class SuperAdminPage implements OnInit {
     queueMicrotask(() => this.confirmDialog()?.open());
   }
 
-  protected openTransferDialog(apartment: Apartment): void {
+  protected openTransferDialog(apartment: Apartment, mode: 'invite' | 'recovery' = 'invite'): void {
     this.transferTarget.set(apartment);
+    this.transferMode.set(mode);
+    this.inviteEmail = '';
+    this.inviteConfirmed = false;
     this.transferUid = '';
     this.transferEmail = '';
     this.transferName = '';
@@ -132,19 +148,55 @@ export class SuperAdminPage implements OnInit {
     this.transferTarget.set(null);
   }
 
+  protected openDetails(row: ApartmentRow): void {
+    this.detailsRow.set(row);
+  }
+
+  protected closeDetails(): void {
+    this.detailsRow.set(null);
+  }
+
+  protected async submitInviteTransfer(): Promise<void> {
+    const apartment = this.transferTarget();
+    if (!apartment) {
+      return;
+    }
+    const email = normalizeEmail(this.inviteEmail);
+    if (!isValidEmailFormat(email)) {
+      this.error.set('Enter a valid Gmail/email address.');
+      return;
+    }
+    if (!this.inviteConfirmed) {
+      this.error.set('Please confirm the ownership transfer warning before creating the invitation.');
+      return;
+    }
+    this.saving.set(true);
+    this.error.set('');
+    try {
+      await this.data.createOwnershipInvitation(apartment, email);
+      this.transferTarget.set(null);
+      this.notice.set(`Direct ownership invitation created for ${email}. Ownership transfers only after recipient acceptance.`);
+      await this.loadDashboard();
+    } catch (err) {
+      this.showError('Could not create ownership invitation.', err);
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
   protected async submitDirectTransfer(): Promise<void> {
     const apartment = this.transferTarget();
     if (!apartment) {
       return;
     }
-    if (!this.transferUid.trim() || !this.transferEmail.trim()) {
-      this.error.set('Enter the new administrator Firebase UID and email.');
+    if (!this.transferUid.trim() || !isValidEmailFormat(this.transferEmail)) {
+      this.error.set('Enter a valid verified Firebase UID and email address.');
       return;
     }
     this.pendingConfirm.set({
-      title: `Transfer ownership of ${apartment.name}?`,
-      message: 'Approving this transfer will immediately move apartment ownership to the specified user and remove the previous administrator’s access.',
-      confirmLabel: 'Transfer ownership',
+      title: `Emergency recovery for ${apartment.name}?`,
+      message: 'This is an exceptional Super Admin recovery action. It immediately moves apartment ownership to the specified verified UID and records an audit entry.',
+      confirmLabel: 'Confirm recovery',
       destructive: true,
       action: async () => {
         this.saving.set(true);
@@ -155,10 +207,35 @@ export class SuperAdminPage implements OnInit {
             name: this.transferName || this.transferEmail,
           });
           this.transferTarget.set(null);
-          this.notice.set(`Ownership transferred for ${apartment.name}.`);
+          this.notice.set(`Emergency ownership recovery completed for ${apartment.name}.`);
           await this.loadDashboard();
         } catch (err) {
-          this.showError('Could not transfer ownership.', err);
+          this.showError('Could not complete ownership recovery.', err);
+        } finally {
+          this.saving.set(false);
+        }
+      },
+    });
+    queueMicrotask(() => this.confirmDialog()?.open());
+  }
+
+  protected requestDeleteApartment(apartment: Apartment): void {
+    this.pendingConfirm.set({
+      title: `Permanently delete ${apartment.name}?`,
+      message: 'This recursively deletes the apartment and ALL nested bills, fund years, charges, requests, invitations, and audit logs. This cannot be undone.',
+      confirmLabel: 'Permanently delete',
+      destructive: true,
+      action: async () => {
+        this.saving.set(true);
+        try {
+          await this.data.deleteApartment(apartment.id);
+          if (this.detailsRow()?.apartment.id === apartment.id) {
+            this.detailsRow.set(null);
+          }
+          this.notice.set(`Permanently deleted ${apartment.name}.`);
+          await this.loadDashboard();
+        } catch (err) {
+          this.showError('Could not delete apartment.', err);
         } finally {
           this.saving.set(false);
         }
@@ -193,9 +270,11 @@ export class SuperAdminPage implements OnInit {
     try {
       const apartments = await this.data.listApartments();
       const rows = await Promise.all(apartments.map(async (apartment): Promise<ApartmentRow> => {
-        const [fundYears, logs] = await Promise.all([
+        const [fundYears, logs, requests, invitations] = await Promise.all([
           this.data.listFundYears(apartment.id).catch(() => []),
           this.data.listAuditLogs(apartment.id).catch(() => []),
+          this.data.listOwnershipRequests(apartment.id).catch(() => []),
+          this.data.listOwnershipInvitations(apartment.id).catch(() => []),
         ]);
         const latestFund = fundYears[0] ?? null;
         return {
@@ -203,6 +282,9 @@ export class SuperAdminPage implements OnInit {
           latestFundYear: latestFund?.year ?? null,
           latestFundTotalPaise: latestFund?.totalAmountPaise ?? 0,
           latestActivity: logs[0]?.timestamp ?? apartment.updatedAt ?? apartment.createdAt ?? null,
+          pendingRequests: requests.filter((r) => r.status === 'pending'),
+          pendingInvitations: invitations.filter((i) => i.status === 'pending'),
+          auditLogs: logs.slice(0, 20),
         };
       }));
       this.rows.set(rows);
