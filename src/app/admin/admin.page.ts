@@ -94,6 +94,10 @@ export class AdminPage implements OnInit, OnDestroy {
       this.loadedForUid = credential.user.uid;
       await this.loadMyApartments(credential.user.uid, true);
     } catch (error) {
+      const code = (error as { code?: string } | null)?.code;
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        return;
+      }
       this.showError('Google sign-in failed.', error);
     } finally {
       this.handlingInteractiveSignIn = false;

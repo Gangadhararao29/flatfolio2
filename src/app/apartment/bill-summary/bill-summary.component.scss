@@ -62,10 +62,18 @@
   letter-spacing: -0.025em;
 }
 
-.summary-pdf-btn {
+.summary-heading-actions {
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
+  gap: 0.4rem;
+}
+
+.summary-action-btn {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
   gap: 0.35rem;
   min-height: 2.35rem;
   padding: 0.35rem 0.75rem;
@@ -252,9 +260,20 @@
     margin-bottom: 0.7rem;
   }
 
-  .summary-pdf-btn {
-    min-height: 2.75rem;
-    padding: 0.35rem 0.75rem;
+  .summary-stat-badge {
+    font-size: 0.72rem;
+    padding: 0.24rem 0.52rem;
+    white-space: normal;
+  }
+
+  .summary-action-btn {
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+    padding: 0.35rem;
+  }
+
+  .summary-action-label {
+    display: none;
   }
 
   .summary-card {

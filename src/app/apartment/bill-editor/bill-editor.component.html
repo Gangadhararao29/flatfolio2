@@ -316,13 +316,18 @@
                               </td>
                             }
                             @if (allocation === 'usage') {
-                              <td class="fg-secondary">Calculated on save</td>
+                              <td class="fg-secondary num-cell">{{ previewAmountForHouse(category, house.id) }}</td>
                             }
                           </tr>
                         }
                       </tbody>
                     </table>
                   </div>
+                  @if (allocation === 'usage') {
+                    @if (previewErrorForCategory(category); as previewError) {
+                      <div class="inline-field-error mt-2" role="alert">{{ previewError }}</div>
+                    }
+                  }
                 }
               </div>
             }
@@ -511,7 +516,7 @@
     @if (showPaymentsSection()) {
       <div class="payment-section">
         <div class="payment-heading">
-          <h3 class="mb-0"><i class="bi bi-check2-circle" aria-hidden="true"></i> Payment status</h3>
+            <h3 class="mb-0"><i class="bi bi-check2-circle" aria-hidden="true"></i> Payment status</h3>
           <div class="payment-bulk-actions">
             <button
               class="icon-button payment-bulk-btn"

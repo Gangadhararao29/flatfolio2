@@ -53,7 +53,6 @@ import {
   calculateRoundedMaintenanceTotalCents,
   CollectionStats,
   computeCollectionStats,
-  formatBillShareSummary,
   formatRateBreakdown,
   formatRoundedRupeeAmount,
   formatRupeeAmount,
@@ -236,6 +235,7 @@ export class ApartmentPage implements OnInit, OnDestroy {
   private readonly nonAdminDialogRef = viewChild<ElementRef<HTMLDialogElement>>('nonAdminDialog');
   private readonly monthScrollRef = viewChild<ElementRef<HTMLElement>>('monthScroll');
   private routeSubscription?: Subscription;
+  private queryParamSubscription?: Subscription;
   private authSubscription?: () => void;
 
   constructor(
@@ -276,7 +276,17 @@ export class ApartmentPage implements OnInit, OnDestroy {
       }
     });
 
-    this.inviteIdParam.set(this.route.snapshot.queryParamMap.get('invite'));
+    this.queryParamSubscription = this.route.queryParamMap.subscribe((queryParams) => {
+      const nextInvite = queryParams.get('invite');
+      if (nextInvite !== this.inviteIdParam()) {
+        this.inviteIdParam.set(nextInvite);
+        const apt = this.apartment();
+        const user = this.currentUser();
+        if (apt && user && !this.permissions.isApartmentAdmin(apt, user.uid) && !this.permissions.isSuperAdmin(user.uid)) {
+          void this.refreshInvitationState(apt.id, user);
+        }
+      }
+    });
     this.routeSubscription = this.route.paramMap.subscribe((params) => {
       const apartmentId = params.get('apartmentId');
       if (apartmentId) {
@@ -287,6 +297,7 @@ export class ApartmentPage implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.routeSubscription?.unsubscribe();
+    this.queryParamSubscription?.unsubscribe();
     this.authSubscription?.();
   }
 
@@ -424,11 +435,6 @@ export class ApartmentPage implements OnInit, OnDestroy {
     this.editorDirty.set(true);
   }
 
-  protected draftPaidCount(): number {
-    const houses = this.apartment()?.houses ?? [];
-    return houses.filter((house) => Boolean(this.paidDraft[house.id])).length;
-  }
-
   protected supportMailto(): string {
     const apt = this.apartment();
     const email = this.currentUser()?.email ?? '';
@@ -466,6 +472,10 @@ export class ApartmentPage implements OnInit, OnDestroy {
         }
       }
     } catch (error) {
+      const code = (error as { code?: string } | null)?.code;
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        return;
+      }
       this.error.set(
         error instanceof Error ? `Google sign-in failed. ${error.message}` : 'Google sign-in failed.',
       );
@@ -557,6 +567,8 @@ export class ApartmentPage implements OnInit, OnDestroy {
       confirmLabel: 'Delete bill',
       action: async () => {
         this.saving.set(true);
+        this.error.set('');
+        this.notice.set('');
         try {
           await this.data.deleteMonth(apartment, bill.month);
           const months = await this.data.listMonths(apartment.id);
@@ -578,35 +590,6 @@ export class ApartmentPage implements OnInit, OnDestroy {
     }
     const url = `${window.location.origin}/${apartment.id}`;
     this.writeClipboard(url, 'Apartment link copied.', 'Could not copy the apartment link.');
-  }
-
-  protected async shareOrCopyBillSummary(bill: MonthlyBill): Promise<void> {
-    const apartment = this.apartment();
-    if (!apartment) {
-      return;
-    }
-    const url = `${window.location.origin}/${apartment.id}`;
-    const text = formatBillShareSummary({
-      apartment,
-      bill,
-      monthLabel: this.monthLabel(bill.month),
-      url,
-      formatMoney: this.formatMoneyFn,
-      maintenanceTotalCents: this.maintenanceTotal(bill),
-      groupSummaries: this.summaryGroups(bill).map((group) => ({
-        label: group.label,
-        totalCents: group.totalCents,
-      })),
-      totalForHouse: (houseId) => this.totalForHouse(bill, houseId),
-    });
-
-    await this.shareOrCopyText(
-      `${apartment.name} — ${this.monthLabel(bill.month)} Maintenance`,
-      text,
-      url,
-      'Bill summary copied for sharing.',
-      'Could not copy the bill summary.',
-    );
   }
 
   protected async shareBillAsPdf(bill: MonthlyBill): Promise<void> {
@@ -1281,27 +1264,6 @@ export class ApartmentPage implements OnInit, OnDestroy {
     this.editorDirty.set(false);
   }
 
-  private async shareOrCopyText(
-    title: string,
-    text: string,
-    url: string,
-    copiedMessage: string,
-    errorMessage: string,
-  ): Promise<void> {
-    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
-      try {
-        await navigator.share({ title, text, url });
-        return;
-      } catch (error) {
-        if (error instanceof DOMException && error.name === 'AbortError') {
-          return;
-        }
-      }
-    }
-
-    this.writeClipboard(text, copiedMessage, errorMessage);
-  }
-
   private openConfirm(config: PendingConfirm): void {
     this.pendingConfirm.set(config);
     queueMicrotask(() => this.confirmDialog()?.open());
@@ -1361,8 +1323,15 @@ export class ApartmentPage implements OnInit, OnDestroy {
     this.notice.set('');
     this.apartment.set(null);
     this.pinnedFlatId.set('');
+    this.editing.set(false);
+    this.editorDirty.set(false);
+    this.showGroupDetails.set(false);
+    this.showMeterReadings.set(false);
+    this.expandedMonthHelp.set(false);
     this.showNonAdminModal.set(false);
     this.myPendingRequest.set(null);
+    this.activeInvitation.set(null);
+    this.invitationError.set('');
     try {
       const [apartment, months] = await Promise.all([
         this.data.getApartment(apartmentId),

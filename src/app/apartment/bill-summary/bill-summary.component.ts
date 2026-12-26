@@ -54,6 +54,7 @@ export class BillSummaryComponent {
   >();
 
   readonly sharePdfClicked = output<void>();
+  readonly exportCsvClicked = output<void>();
 
   protected compactMoney(cents: number): string {
     return this.compactCurrencyFormatter.format((cents ?? 0) / 100);

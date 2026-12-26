@@ -161,6 +161,10 @@ export class ApartmentFundPage implements OnInit, OnDestroy {
     }
 
     const exists = this.years().some((y) => y.id === String(year));
+    if (!this.isEditingYear && exists) {
+      this.error.set(`A fund record for ${year} already exists. Select ${year} to edit its total.`);
+      return;
+    }
     this.saving.set(true);
     try {
       await this.data.upsertFundYear(apartment, year, totalAmountPaise, !exists);
@@ -304,6 +308,11 @@ export class ApartmentFundPage implements OnInit, OnDestroy {
   private async loadFund(apartmentId: string): Promise<void> {
     this.loading.set(true);
     this.error.set('');
+    this.notice.set('');
+    this.showYearForm.set(false);
+    this.showChargeForm.set(false);
+    this.editingChargeId.set(null);
+    this.apartment.set(null);
     try {
       const [apartment, years] = await Promise.all([
         this.data.getApartment(apartmentId),

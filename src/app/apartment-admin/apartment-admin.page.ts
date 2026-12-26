@@ -502,9 +502,10 @@ export class ApartmentAdminPage implements OnInit {
     this.billingDirty.set(true);
   }
 
-  protected updateFixedAmount(categoryId: string, amount: string): void {
-    const value = Number(amount);
-    if (Number.isFinite(value) && value >= 0) {
+  protected updateFixedAmount(categoryId: string, amount: string | number | null): void {
+    const raw = amount == null ? '' : String(amount).trim();
+    const value = raw === '' ? 0 : Number(raw);
+    if (Number.isFinite(value)) {
       this.updateCategory(categoryId, (category) => ({
         ...category,
         fixedAmountCents: Math.round(value * 100),

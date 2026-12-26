@@ -6,7 +6,7 @@ import {
   ChargeCategory,
   ExpenseGroup,
 } from '../../models/models';
-import { RateItemDraft } from '../bill-calculations';
+import { LiveAllocationPreview, RateItemDraft } from '../bill-calculations';
 import { parseCentsInput } from '../../services/billing';
 
 export interface CategoryDraft {
@@ -65,6 +65,7 @@ export class BillEditorComponent {
   readonly ratePreviewFn = input.required<
     (category: ChargeCategory) => { totalCents: number; totalQuantity: number; error: string | null }
   >();
+  readonly liveCategoryPreviewFn = input<((category: ChargeCategory) => LiveAllocationPreview) | null>(null);
   readonly formatMoney = input.required<(cents: number) => string>();
 
   readonly commentDraftChange = output<string>();
@@ -115,6 +116,28 @@ export class BillEditorComponent {
   protected showMonthOnlyGroup(groupId: string): boolean {
     const tab = this.activeSection();
     return (tab === 'all' || tab === groupId) && this.customColumnsForGroupFn()(groupId).length > 0;
+  }
+
+  protected paidCount(): number {
+    const paid = this.paidDraft();
+    return this.apartment().houses.filter((house) => Boolean(paid[house.id])).length;
+  }
+
+  protected previewAmountForHouse(category: ChargeCategory, houseId: string): string {
+    const previewFn = this.liveCategoryPreviewFn();
+    if (!previewFn) {
+      return 'Calculated on save';
+    }
+    const preview = previewFn(category);
+    if (preview.error) {
+      return '—';
+    }
+    return this.formatMoney()(preview.amounts[houseId] ?? 0);
+  }
+
+  protected previewErrorForCategory(category: ChargeCategory): string | null {
+    const previewFn = this.liveCategoryPreviewFn();
+    return previewFn ? previewFn(category).error : null;
   }
 
   protected showPaymentsSection(): boolean {

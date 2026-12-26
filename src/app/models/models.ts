@@ -169,7 +169,7 @@ export interface AuditLog {
 export const DEFAULT_CATEGORIES: ChargeCategory[] = [
   { id: 'watchman', label: 'Watchman salary', group: 'common', fixedAmountCents: 0, usageUnit: '' },
   { id: 'garbage', label: 'Garbage collection', group: 'common', fixedAmountCents: 0, usageUnit: '' },
-  { id: 'common-maintenance', label: 'maintenance', group: 'common', fixedAmountCents: 0, usageUnit: '' },
+  { id: 'common-maintenance', label: 'Maintenance', group: 'common', fixedAmountCents: 0, usageUnit: '' },
   { id: 'manjeera-water', label: 'Manjeera water', group: 'water', fixedAmountCents: 0, usageUnit: 'units' },
   { id: 'common-electricity', label: 'Electricity', group: 'common', fixedAmountCents: 0, usageUnit: '' },
   { id: 'tankers', label: 'Tankers', group: 'water', fixedAmountCents: 0, usageUnit: 'units' },

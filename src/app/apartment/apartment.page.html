@@ -536,6 +536,7 @@
           [meterReadingUsageFn]="meterReadingUsageFn"
           [isQuantityRateCategoryFn]="isQuantityRateCategoryFn"
           [ratePreviewFn]="ratePreviewFn"
+          [liveCategoryPreviewFn]="liveCategoryPreviewFn"
           [formatMoney]="formatMoneyFn"
           (commentDraftChange)="commentDraft = $event"
           (dirtyChange)="markEditorDirty()"
@@ -567,6 +568,7 @@
             [groupMeterSummaryFn]="groupMeterSummaryFn"
             [pdfLoading]="pdfLoading()"
             (sharePdfClicked)="shareBillAsPdf(selectedBill)"
+            (exportCsvClicked)="exportExpenseSummary(selectedBill)"
           />
 
           <app-flat-bill-table
